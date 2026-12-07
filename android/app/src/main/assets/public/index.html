@@ -14,14 +14,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="KFK Orders" />
-    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="/kfk.css" />
-    <script src="/config.js"></script>
-    <script src="/catalog.js"></script>
-    <script type="module" crossorigin src="/assets/index-Ci4Tx0By.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BNe1HC8G.css">
-  <link rel="manifest" href="/manifest.webmanifest"></head>
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./kfk.css" />
+    <script src="./config.js"></script>
+    <script src="./catalog.js"></script>
+    <script type="module" crossorigin src="./assets/index-BNXnU2Uu.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bi6gpLrC.css">
+  <link rel="manifest" href="./manifest.webmanifest"></head>
   <body>
 <header><button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><div class="ht"><h1 id="pageTitle">Home</h1><p>Order Manager</p></div><button id="shareApp" aria-label="Share app"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg></button></header>
 <nav id="menu"></nav><div id="backdrop"></div>
@@ -66,6 +66,7 @@
 <div class="dueonly"><label>Collected now (৳)</label><input id="paidNow" type="number" min="0" step="any" placeholder="0">
 <div class="row2"><span>Previous due</span><b id="prevDue">৳0</b></div>
 <div class="row2 big"><span>Balance due after this order</span><span id="dueAfter">৳0</span></div></div>
+<label>Order Status</label><select id="orderStatus"><option value="Confirmed">Confirmed (অর্ডার কনফার্ম)</option><option value="Pending">Pending (পেন্ডিং)</option><option value="Delivered">Delivered (ডেলিভারি সম্পন্ন)</option></select>
 <label>Note (optional)</label><input id="orderNote" placeholder="e.g. 1 pc replacement">
 <button class="primary" id="saveOrder" style="width:100%;margin-top:10px">Save Order</button>
 <button class="secondary" id="cancelOrderEdit" style="width:100%;margin-top:8px;display:none">Cancel editing</button>
@@ -100,10 +101,12 @@
 <div id="stkList"></div>
 </section>
 <section id="route" class="panel">
-<div class="card"><h2>Route Checklist</h2>
+<div class="card"><div class="itemtop"><h2>Route Checklist</h2><button class="secondary sfa-sm-btn" id="routeChallanBtn" type="button">🚚 Challan</button></div>
 <div class="grid"><div><label>Date</label><input type="date" id="routeDate"></div><div><label>Road</label><select id="routeRoad"></select></div></div>
-<div class="muted" id="routeSummary" style="margin-top:10px"></div>
+<div class="sfa-kpis" id="routeKpis"></div>
+<div class="muted" id="routeSummary" style="margin-top:8px"></div>
 <div class="prog"><i id="routeBar" style="width:0%"></i></div>
+<div class="chips-row" id="routeFilter"></div>
 </div>
 <div class="card"><div id="routeList"></div></div>
 </section>
@@ -112,7 +115,7 @@
 <div class="card"><h2>Today's Attendance</h2><div id="attStatus"></div>
 <div class="actions"><button class="primary" id="attStart">Start Day</button><button class="primary" id="attClose" style="display:none">Close Day</button></div>
 <p class="muted">Time and your location are saved when you press the button. Allow location access if Chrome asks.</p></div>
-<div class="card"><h2>Today's Summary</h2><div id="attSummary"></div><button class="secondary" id="attShare" style="width:100%;margin-top:8px">Share today's report on WhatsApp</button></div>
+<div class="card"><h2>Today's Summary</h2><div id="attSummary"></div><div class="actions"><button class="primary" id="attEod" type="button" style="flex:1">📋 Full EOD Report</button><button class="secondary" id="attShare" style="flex:1">Share WhatsApp</button></div></div>
 <div class="card"><h2>Attendance History</h2><div id="attList"></div><button class="secondary" id="attCsv" style="width:100%;margin-top:8px">Excel: Attendance</button></div>
 </section>
 
@@ -131,9 +134,10 @@
 <div class="card"><h2>Top 5 Shops (This Month)</h2><div id="dShops"></div></div>
 </section>
 
-<section id="orders" class="panel"><div class="card"><h2>Orders</h2>
+<section id="orders" class="panel"><div class="card"><div class="itemtop"><h2>Orders</h2><button class="secondary sfa-sm-btn" id="ordChallanBtn" type="button">🚚 Van Challan</button></div>
 <div class="grid"><div><label>Period</label><select id="ordPeriod"><option value="day">Day</option><option value="month">Month</option><option value="all">All</option></select></div><div><label>Date</label><input type="date" id="filterDate"></div></div>
-<div class="grid"><div><label>Road</label><select id="filterRoad"></select></div><div><label>Search shop</label><input id="ordSearch" placeholder="Shop name"></div></div>
+<div class="grid"><div><label>Road</label><select id="filterRoad"></select></div><div><label>Status</label><select id="ordStatusFilter"><option value="all">All Status</option><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option><option value="Delivered">Delivered</option></select></div></div>
+<label>Search shop</label><input id="ordSearch" placeholder="Shop name">
 <div class="total"><span id="ordersCount" class="muted"></span><span id="ordersSum"></span></div>
 <div id="ordersList"></div></div></section>
 
@@ -156,13 +160,13 @@
 <div class="grid"><div><label>Period</label><select id="repPeriod"><option value="day">Day</option><option value="month">Month</option></select></div><div><label>Date</label><input type="date" id="reportDate"></div></div>
 <label>Road</label><select id="reportRoad"></select>
 <div class="stats" style="margin-top:12px"><div class="stat"><small>Total Sales</small><strong id="rSales">৳0</strong></div><div class="stat"><small>Orders</small><strong id="rCount">0</strong></div><div class="stat"><small>Total Quantity</small><strong id="rQty">0</strong></div><div class="stat"><small>Shops</small><strong id="rShops">0</strong></div><div class="stat"><small>Discounts Given</small><strong id="rDisc">৳0</strong></div><div class="stat"><small>Returns / Damage</small><strong id="rRet">৳0</strong></div></div>
-<div class="actions"><button class="secondary" id="csvLines">Excel: Order Lines</button><button class="secondary" id="csvShops">Excel: Shop Summary</button></div></div>
+<div class="actions"><button class="primary" id="repChallanBtn" type="button">🚚 Van Challan</button><button class="secondary" id="repEodBtn" type="button">📋 EOD Report</button><button class="secondary" id="csvLines">Excel: Order Lines</button><button class="secondary" id="csvShops">Excel: Shop Summary</button></div></div>
 <div class="card"><h2>Summary by Road</h2><div class="scroll" id="roadReport"></div><div id="pendingShops"></div></div>
 <div class="card"><h2>Summary by Product</h2><div class="scroll" id="productReport"></div></div><div class="card"><h2>Summary by Shop</h2><div class="scroll" id="shopReport"></div></div></section>
 
 <section id="shops" class="panel">
 <div class="card"><h2>Road Settings</h2><p class="muted">Enter each road's name and tick the days you visit it (a road can have more than one day). On those days the road is pre-selected when you create an order.</p><div id="roadSettings"></div></div>
-<div class="card"><h2 id="shopFormTitle">Save Shop</h2><label>Shop Name</label><input id="sName" placeholder="Shop name"><label>Road</label><select id="sRoad"></select><label>Address</label><input id="sAddress" placeholder="Shop address"><label>Mobile</label><input id="sPhone" inputmode="tel" placeholder="Mobile number"><label>Opening due (৳, optional)</label><input id="sOpening" type="number" step="any" placeholder="0"><div class="actions"><button class="primary" id="saveShop">Save Shop</button><button class="secondary" id="cancelEdit" style="display:none">Cancel</button></div></div>
+<div class="card"><h2 id="shopFormTitle">Save Shop</h2><label>Shop Name</label><input id="sName" placeholder="Shop name"><label>Road</label><select id="sRoad"></select><div class="grid"><div><label>Outlet Type</label><select id="sType"><option value="">General / Grocery</option><option value="Super Shop">Super Shop</option><option value="Hotel / Restaurant">Hotel / Restaurant</option><option value="Bakery / Fast Food">Bakery / Fast Food</option><option value="Departmental">Departmental</option></select></div><div><label>Freezer Asset</label><select id="sFreezer"><option value="">Not Set</option><option value="Company">Company Freezer</option><option value="Own">Own Freezer</option><option value="Service">Needs Service</option><option value="None">No Freezer</option></select></div></div><label>Address</label><input id="sAddress" placeholder="Shop address"><label>Mobile</label><input id="sPhone" inputmode="tel" placeholder="Mobile number"><label>Opening due (৳, optional)</label><input id="sOpening" type="number" step="any" placeholder="0"><div class="srow" style="margin-top:10px"><button class="secondary" id="sGpsBtn" type="button">📍 Tag GPS Location</button><span class="muted" id="sGpsInfo"></span></div><div class="actions"><button class="primary" id="saveShop">Save Shop</button><button class="secondary" id="cancelEdit" style="display:none">Cancel</button></div></div>
 <div class="card"><h2>Add Many Shops at Once</h2><p class="muted">Write one shop per line: <b>Name, Address, Mobile</b> (address and mobile are optional). You can copy and paste from Excel or notes.</p><label>Add to which road</label><select id="bulkRoad"></select><label>Shop list</label><textarea id="bulkText" placeholder="Rahim Store, Mirpur 10, 01712345678&#10;Karim Food, Kazipara"></textarea><button class="primary" id="bulkAdd" style="margin-top:10px">Add List</button></div>
 <div class="card"><h2>Saved Shops <span class="muted" id="shopTotal"></span></h2><div class="grid"><div><label>Road</label><select id="shopRoadFilter"></select></div><div><label>Search</label><input id="shopSearch" placeholder="Name / address"></div></div><div class="muted" id="roadCounts" style="margin-top:8px"></div><div id="shopList"></div></div>
 </section>
@@ -200,6 +204,6 @@
 <div id="stkSheet"><div class="bg" id="stkBg"></div><div class="sp" id="stkPanel"><div id="stkBody"></div></div></div>
 
     <div id="root"></div>
-    <script src="/kfk-app.js" defer></script>
+    <script src="./kfk-app.js" defer></script>
   </body>
 </html>
