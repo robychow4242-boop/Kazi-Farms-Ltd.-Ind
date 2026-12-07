@@ -1010,7 +1010,7 @@ function bindV28(){
  $('browseProducts').onclick=()=>showPage('catalog');
  $('dRange').addEventListener('click',e=>{let b=e.target.closest('[data-m]');if(!b)return;dashR.mode=b.dataset.m;try{localStorage.setItem('kfk_drange',JSON.stringify(dashR.mode))}catch(_){}renderDashTop()});
  $('dFrom').onchange=$('dTo').onchange=()=>renderDashTop();
- $('dSync').onclick=()=>{if(typeof cloudOn==='function'&&cloudOn())cloudSync('manual');else toast('Turn on Google Drive Sync in Profile first.')};
+ $('dSync').onclick=()=>{if(typeof cloudOn==='function'&&cloudOn())cloudSync('manual');else if(!gId()){showPage('prof');toast('Use Backup Data below to save your data.')}else toast('Turn on Google Drive Sync in Profile first.')};
 }
 
 buildBnav();bindCatalog();bindV28();

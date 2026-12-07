@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kazifarms.ordermanager.twa",
+      "sha256_cert_fingerprints": [
+        "2C:B0:35:B3:DD:5A:3A:3D:71:D8:D6:58:B4:1F:FD:FB:A2:DC:A1:1C:B0:07:E7:96:D7:DA:63:33:0E:CA:71:2F"
+      ]
+    }
+  }
+]
