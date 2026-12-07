@@ -29,6 +29,36 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Configure Gradle Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'GRADLE_EOF' > ~/.gradle/init.d/google-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      all { repo ->
+                          if (repo instanceof MavenArtifactRepository) {
+                              def urlStr = repo.url.toString()
+                              if (urlStr.contains("repo1.maven.org/maven2") || urlStr.contains("repo.maven.apache.org/maven2")) {
+                                  repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                              }
+                          }
+                      }
+                  }
+              }
+              repositories {
+                  all { repo ->
+                      if (repo instanceof MavenArtifactRepository) {
+                          def urlStr = repo.url.toString()
+                          if (urlStr.contains("repo1.maven.org/maven2") || urlStr.contains("repo.maven.apache.org/maven2")) {
+                              repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                          }
+                      }
+                  }
+              }
+          }
+          GRADLE_EOF
+
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
@@ -62,7 +92,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --max-workers=2 || (sleep 10 && ./gradlew assembleDebug --max-workers=2)
           cp app/build/outputs/apk/debug/app-debug.apk ../KFK-Orders.apk
 
       - name: Build Google-Sync TWA APK
@@ -70,7 +100,7 @@ jobs:
           cp -r android/gradle android/gradlew android-twa/
           cd android-twa
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --max-workers=2 || (sleep 10 && ./gradlew assembleDebug --max-workers=2)
           cp app/build/outputs/apk/debug/app-debug.apk ../KFK-Orders-GoogleSync.apk
           SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep -oE 'SHA256: [0-9A-F:]+' | sed 's/SHA256: //' || true)
           if [ -n "$SHA256" ]; then
