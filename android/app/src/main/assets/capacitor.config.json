@@ -1,0 +1,10 @@
+{
+	"appId": "com.kazifarms.ordermanager",
+	"appName": "KFK Orders",
+	"webDir": "dist",
+	"android": {
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	}
+}
