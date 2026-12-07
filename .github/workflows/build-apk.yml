@@ -65,6 +65,13 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
+      - name: Deploy web app to GitHub Pages
+        continue-on-error: true
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+
       - name: Sync Capacitor Android project
         run: |
           if [ ! -d "android" ]; then

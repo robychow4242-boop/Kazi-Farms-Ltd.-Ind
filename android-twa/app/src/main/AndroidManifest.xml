@@ -17,7 +17,7 @@
 
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="https://soft-sawine-f8ea13.netlify.app/" />
+                android:value="https://robychow4242-boop.github.io/Kazi-Farms-Ltd.-Ind/" />
 
             <meta-data
                 android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
@@ -38,7 +38,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="soft-sawine-f8ea13.netlify.app" />
+                    android:host="robychow4242-boop.github.io"
+                    android:pathPrefix="/Kazi-Farms-Ltd.-Ind" />
             </intent-filter>
         </activity>
     </application>
