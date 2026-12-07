@@ -608,7 +608,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capacitor/app/dist/esm/index.js
-var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-D-9JZpyt.js").then((m) => new m.AppWeb()), []) });
+var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-DMrF9lBA.js").then((m) => new m.AppWeb()), []) });
 // node_modules/scheduler/cjs/scheduler.production.js
 /**
 * @license React

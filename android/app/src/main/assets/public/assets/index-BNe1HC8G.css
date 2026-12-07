@@ -338,6 +338,10 @@
     position: fixed;
   }
 
+  .static {
+    position: static;
+  }
+
   .inset-0 {
     inset: 0;
   }
