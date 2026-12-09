@@ -137,9 +137,10 @@ function roadOpts(all,allLabel,none){
 function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
 /* ---------- navigation ---------- */
 function buildMenu(){
- $('menu').innerHTML=`<div class="mhead2"><img src="logo.jpg" alt=""><div><b>${esc(profile.name||'Kazi Farms Kitchen')}</b><small>${esc(profile.role||'Order Manager')}</small><small id="mUser"></small></div></div><div class="mlist">`+PAGES.filter(p=>p[0]!=='more').map(p=>`<button data-tab="${p[0]}" class="${p[0]===currentPage?'active':''}"><i>${ico(p[0])}</i>${p[2]}</button>`).join('')+'</div>';
- document.querySelectorAll('nav#menu button').forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
+ $('menu').innerHTML=`<div class="mhead2"><img src="logo.jpg" alt=""><div><b>${esc(profile.name||'Kazi Farms Kitchen')}</b><small>${esc(profile.role||'Order Manager')}</small><small id="mUser"></small></div></div><div id="menuUpdSlot"></div><div class="mlist">`+PAGES.filter(p=>p[0]!=='more').map(p=>`<button data-tab="${p[0]}" class="${p[0]===currentPage?'active':''}"><i>${ico(p[0])}</i>${p[2]}</button>`).join('')+'</div>';
+ document.querySelectorAll('nav#menu .mlist button[data-tab]').forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
  if(window.addMenuAuth)addMenuAuth();
+ if(window.renderMenuUpdate)window.renderMenuUpdate();
 }
 function toggleMenu(f){let o=f===undefined?!$('menu').classList.contains('open'):f;$('menu').classList.toggle('open',o);$('backdrop').classList.toggle('show',o);}
 function showPage(k){

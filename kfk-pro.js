@@ -509,7 +509,8 @@ const BN_DICT={
  'Save stock in':'স্টক ইন সেভ',
  'Load to van':'ভ্যানে লোড করুন',
  'Save count':'গণনা সেভ',
- 'Save adjustment':'সমন্বয় সেভ'
+ 'Save adjustment':'সমন্বয় সেভ',
+ '🔄 Check Update':'🔄 আপডেট চেক'
 };
 
 const ORIG_TEXT=new WeakMap();
@@ -557,14 +558,136 @@ window.toggleLang=()=>{
  toast(window.getLang()==='bn'?'বাংলা ভাষা চালু হয়েছে':'English language enabled');
 };
 
-/* ---------- 5. Boot Bindings ---------- */
-if($('langBtn'))$('langBtn').onclick=window.toggleLang;
-if($('pLang'))$('pLang').onchange=e=>window.setLang(e.target.value);
+/* ---------- 5. Live App Update Bar & Version Checker ---------- */
+const REMOTE_VER_URL='https://robychow4242-boop.github.io/Kazi-Farms-Ltd.-Ind/version.json';
+const RELEASE_URL='https://github.com/robychow4242-boop/Kazi-Farms-Ltd.-Ind/releases/latest';
+let pendingUpd=null,updDismissed=false,lastUpdCheck=0;
+
+function getBuildMeta(){
+ return window.__kfkBuildInfo||{buildId:'',builtAt:'',isNative:false};
+}
+
+function updateAppVerInfo(){
+ let el=$('appVerInfo');if(!el)return;
+ let m=getBuildMeta(),bn=window.getLang()==='bn';
+ let dt=m.builtAt?new Date(m.builtAt).toLocaleDateString(bn?'bn-BD':'en-GB',{day:'numeric',month:'short'}):'';
+ el.textContent=(bn?'ভার্সন: ':'Version: ')+(m.buildId||'web')+(dt?' · '+dt:'');
+}
+
+function renderMenuUpdate(){
+ let slot=$('menuUpdSlot');if(!slot)return;
+ let bn=window.getLang()==='bn',m=getBuildMeta(),has=!!pendingUpd;
+ let title=has?(bn?'নতুন আপডেট রেডি!':'New Update Ready!'):(bn?'অ্যাপ আপডেট':'Update App');
+ let sub=has
+  ?(m.isNative?(bn?'নতুন APK ডাউনলোড করুন':'Tap to get latest APK'):(bn?'ট্যাপ করে নতুন ভার্সন নিন':'Tap to update now'))
+  :(bn?'ভার্সন '+(m.buildId||'web'):'Version '+(m.buildId||'web'));
+ let pill=has?(bn?'আপডেট':'NEW'):(bn?'চেক':'Check');
+ slot.innerHTML=`<button type="button" id="menuUpdBtn" class="menu-upd-row${has?' has-upd':''}"><i>${has?'✨':'🔄'}</i><span class="mu-tx">${title}<small>${esc(sub)}</small></span><span class="mu-pill">${pill}</span></button>`;
+ $('menuUpdBtn').onclick=async()=>{
+  if(pendingUpd){
+   if(m.isNative){
+    let a=document.createElement('a');a.href=RELEASE_URL;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+   }else{
+    await window.applyAppUpdate();
+   }
+  }else{
+   let p=slot.querySelector('.mu-pill');if(p)p.textContent=bn?'চেকিং…':'Checking…';
+   await window.checkAppUpdate(true);
+   renderMenuUpdate();
+  }
+ };
+}
+window.renderMenuUpdate=renderMenuUpdate;
+
+function renderUpdateBar(){
+ let bar=$('updBanner');
+ if(bar){
+  if(!pendingUpd||updDismissed){bar.style.display='none';}
+  else{
+   let bn=window.getLang()==='bn',m=getBuildMeta();
+   let title=bn?'✨ নতুন অ্যাপ আপডেট এসেছে!':'✨ New App Update Available!';
+   let sub=m.isNative
+    ?(bn?'নতুন APK ডাউনলোড করে ইনস্টল করুন।':'Download and install the latest APK update.')
+    :(bn?'১ ক্লিকেই নতুন ফিচার ও ঠিক করা আপডেট পাবেন (ডেটা ঠিক থাকবে)।':'Tap to load the latest features (your data stays safe).');
+   let actHtml=m.isNative
+    ?`<a class="upd-btn" href="${RELEASE_URL}" target="_blank" rel="noopener">${bn?'⬇️ ডাউনলোড':'⬇️ Get Update'}</a>`
+    :`<button type="button" class="upd-btn" id="updNowBtn">${bn?'🔄 আপডেট করুন':'🔄 Update Now'}</button>`;
+   bar.innerHTML=`<div class="upd-tx"><b>${title}</b><small>${sub}</small></div><div class="upd-acts">${actHtml}<button type="button" class="upd-x" id="updCloseBtn" aria-label="Dismiss">✕</button></div>`;
+   bar.style.display='flex';
+   if($('updNowBtn'))$('updNowBtn').onclick=window.applyAppUpdate;
+   if($('updCloseBtn'))$('updCloseBtn').onclick=()=>{updDismissed=true;bar.style.display='none';};
+  }
+ }
+ renderMenuUpdate();
+}
+
+window.__kfkShowUpdateBar=info=>{
+ pendingUpd=Object.assign({},pendingUpd||{},info||{swReady:true});
+ updDismissed=false;
+ renderUpdateBar();
+};
+
+window.applyAppUpdate=async()=>{
+ let btn=$('updNowBtn'),bn=window.getLang()==='bn';
+ if(btn){btn.disabled=true;btn.textContent=bn?'আপডেট হচ্ছে...':'Updating...';}
+ let mp=document.querySelector('#menuUpdBtn .mu-pill');
+ if(mp)mp.textContent=bn?'আপডেট হচ্ছে…':'Updating…';
+ try{
+  if(window.__kfkSwReg){
+   await window.__kfkSwReg.update().catch(()=>{});
+   if(window.__kfkSwReg.waiting)window.__kfkSwReg.waiting.postMessage({type:'SKIP_WAITING'});
+  }
+  if('caches' in window){
+   let ks=await caches.keys();
+   await Promise.all(ks.map(k=>caches.delete(k)));
+  }
+ }catch(e){}
+ window.location.reload();
+};
+
+window.checkAppUpdate=async manual=>{
+ let now=Date.now();
+ if(!manual&&now-lastUpdCheck<180000)return;
+ lastUpdCheck=now;
+ let m=getBuildMeta(),bn=window.getLang()==='bn';
+ if(!m.buildId||m.buildId==='dev'){
+  if(manual)toast(bn?'আপনি সর্বশেষ ভার্সন ব্যবহার করছেন ✔':'Already on the latest version ✔');
+  return;
+ }
+ try{
+  let url=(m.isNative?REMOTE_VER_URL:'./version.json')+'?t='+now;
+  let r=await fetch(url,{cache:'no-store'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  let ct=r.headers.get('content-type')||'';
+  if(!ct.includes('json'))throw new Error('No version manifest');
+  let v=await r.json();
+  if(v&&v.buildId&&v.buildId!==m.buildId){
+   updDismissed=false;
+   pendingUpd=v;
+   renderUpdateBar();
+   if(manual)toast(bn?'নতুন আপডেট পাওয়া গেছে! ট্যাপ করে আপডেট করুন।':'Update found! Tap to update now.');
+  }else if(manual){
+   if(window.__kfkSwReg)await window.__kfkSwReg.update().catch(()=>{});
+   toast(bn?'আপনি সর্বশেষ ভার্সন ব্যবহার করছেন ✔':'Already on the latest version ✔');
+  }
+ }catch(e){
+  if(manual)toast(bn?'ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন':'Check internet connection to check for updates');
+ }
+};
+
+/* ---------- 6. Boot Bindings ---------- */
+if($('langBtn'))$('langBtn').onclick=()=>{window.toggleLang();updateAppVerInfo();renderUpdateBar();};
+if($('pLang'))$('pLang').onchange=e=>{window.setLang(e.target.value);updateAppVerInfo();renderUpdateBar();};
 if($('pPrintWidth'))$('pPrintWidth').onchange=e=>{profile.printWidth=num(e.target.value)||58;save();};
 if($('creditBlockChk'))$('creditBlockChk').onchange=e=>{profile.creditBlock=e.target.checked;save();toast(e.target.checked?'Credit limit block ON':'Credit alert warn-only');};
 if($('btPairBtn'))$('btPairBtn').onclick=window.pairBtPrinter;
 if($('btTestBtn'))$('btTestBtn').onclick=window.btTestPrint;
+if($('chkUpdBtn'))$('chkUpdBtn').onclick=()=>window.checkAppUpdate(true);
 
 updateBtStatus();
 window.applyLang();
+renderMenuUpdate();
+setTimeout(()=>{updateAppVerInfo();renderMenuUpdate();window.checkAppUpdate(false);},2000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')window.checkAppUpdate(false);});
+window.addEventListener('online',()=>window.checkAppUpdate(false));
 })();
