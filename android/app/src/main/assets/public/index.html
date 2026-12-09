@@ -34,6 +34,7 @@
 <div class="card">
 <h2 id="orderTitle">Create New Order</h2>
 <div id="editBanner" class="banner edit" style="display:none"></div>
+<div class="seg" id="ordTypeSeg" style="margin-bottom:8px"><button type="button" data-ot="secondary" class="on">Secondary (Outlet)</button><button type="button" data-ot="primary">Primary (Company)</button></div>
 <div class="grid">
 <div><label>Date</label><input type="date" id="orderDate"></div>
 <div><label>Order No.</label><input id="orderNo" placeholder="e.g. 001"></div>
@@ -50,6 +51,7 @@
 <button class="primary wide" id="browseProducts" type="button">Open product list &rarr;</button>
 <details class="manual"><summary>Free item / Return / type manually</summary>
 <div class="seg" id="lineType"><button data-t="sale" class="on">Sale</button><button data-t="free">Free item</button><button data-t="return">Return / Damage</button></div>
+<div id="retReasonBox" style="display:none"><label>Return Reason</label><select id="retReason"><option value="Expired">Expired (মেয়াদোত্তীর্ণ)</option><option value="Damaged">Damaged (ভাঙা/নষ্ট)</option><option value="Melted">Melted / Defrost (গলে যাওয়া)</option><option value="Slow Moving">Slow Moving (বিক্রি কম)</option></select></div>
 <label>Search / select product</label><input id="productSearch" autocomplete="off" placeholder="Type product name to search"><div class="sug" id="productSug"></div>
 <div class="grid">
 <div><label>Quantity</label><input id="qty" type="number" min="0.01" step="any" placeholder="e.g. 3"></div>
@@ -63,10 +65,10 @@
 <div class="row2"><span>Subtotal</span><b id="subTotal">৳0</b></div>
 <label>Discount / Commission (%)</label><input id="discount" type="text" inputmode="decimal" autocomplete="off" placeholder="% e.g. 5"><div class="muted" id="discHint"></div>
 <div class="row2 big"><span>Grand Total</span><span id="grandTotal">৳0</span></div>
-<div class="dueonly"><label>Collected now (৳)</label><input id="paidNow" type="number" min="0" step="any" placeholder="0">
+<div class="dueonly"><label>Collected now / Advance (৳)</label><input id="paidNow" type="number" min="0" step="any" placeholder="0">
 <div class="row2"><span>Previous due</span><b id="prevDue">৳0</b></div>
 <div class="row2 big"><span>Balance due after this order</span><span id="dueAfter">৳0</span></div></div>
-<label>Order Status</label><select id="orderStatus"><option value="Confirmed">Confirmed (অর্ডার কনফার্ম)</option><option value="Pending">Pending (পেন্ডিং)</option><option value="Delivered">Delivered (ডেলিভারি সম্পন্ন)</option></select>
+<label>Order Status</label><select id="orderStatus"><option value="Confirmed">Confirmed (অর্ডার কনফার্ম)</option><option value="Pending">Pending (পেন্ডিং)</option><option value="Dispatched">Dispatched (ভ্যানে লোড)</option><option value="Delivered">Delivered (ডেলিভারি সম্পন্ন)</option><option value="Returned">Returned (রিটার্ন)</option></select>
 <label>Note (optional)</label><input id="orderNote" placeholder="e.g. 1 pc replacement">
 <button class="primary" id="saveOrder" style="width:100%;margin-top:10px">Save Order</button>
 <button class="secondary" id="cancelOrderEdit" style="width:100%;margin-top:8px;display:none">Cancel editing</button>
@@ -101,7 +103,8 @@
 <div id="stkList"></div>
 </section>
 <section id="route" class="panel">
-<div class="card"><div class="itemtop"><h2>Route Checklist (PJP)</h2><div style="display:flex;gap:6px"><button class="secondary sfa-sm-btn" id="routeNearBtn" type="button">📍 Nearest</button><button class="secondary sfa-sm-btn" id="routeChallanBtn" type="button">🚚 Challan</button></div></div>
+<div class="card"><div class="itemtop"><h2>Route Checklist (PJP)</h2><span class="sfa-st info" id="routeGeoBadge">Radius 100m</span></div>
+<div class="sfa-act-strip"><button class="secondary sfa-sm-btn" id="routeNearBtn" type="button">📍 Nearest</button><button class="secondary sfa-sm-btn" id="routeAutoSeqBtn" type="button">⚡ Auto Seq</button><button class="secondary sfa-sm-btn" id="routeMapBtn" type="button">🗺️ Map</button><button class="secondary sfa-sm-btn" id="routeChallanBtn" type="button">🚚 Challan</button></div>
 <div class="chips-row" id="routePjp"></div>
 <div class="grid"><div><label>Date</label><input type="date" id="routeDate"></div><div><label>Road</label><select id="routeRoad"></select></div></div>
 <div class="sfa-kpis" id="routeKpis"></div>
@@ -113,64 +116,104 @@
 </section>
 
 <section id="att" class="panel">
+<div class="card" style="padding:10px"><div class="stk-tabs" id="attTabs"><button type="button" data-at="duty" class="on">🕘 Daily Duty</button><button type="button" data-at="tada">💼 TA / DA</button><button type="button" data-at="hist">📊 Report</button></div></div>
+<div id="attDutySec">
 <div class="card"><h2>Today's Attendance</h2><div id="attStatus"></div>
-<div class="actions"><button class="primary" id="attStart">Start Day</button><button class="primary" id="attClose" style="display:none">Close Day</button></div>
-<p class="muted">Time and your location are saved when you press the button. Allow location access if Chrome asks.</p></div>
-<div class="card"><h2>Today's Summary</h2><div id="attSummary"></div><div class="actions"><button class="primary" id="attEod" type="button" style="flex:1">📋 Full EOD Report</button><button class="secondary" id="attShare" style="flex:1">Share WhatsApp</button></div></div>
-<div class="card"><div class="itemtop"><h2>TA / DA &amp; Conveyance</h2><span class="muted" id="taMonthTot"></span></div><div class="grid"><div><label>Type</label><select id="taType"><option value="Conveyance">Conveyance (ভাড়া)</option><option value="Fuel">Bike Fuel (তেল)</option><option value="Food / DA">Food / DA (খাবার)</option><option value="Other">Other (অন্যান্য)</option></select></div><div><label>Amount (৳)</label><input id="taAmt" type="number" min="1" step="any" placeholder="0"></div></div><label>Note (optional)</label><input id="taNote" placeholder="e.g. Mirpur to Savar auto"><button class="secondary" id="taAddBtn" type="button" style="width:100%;margin-top:10px">+ Add Daily Expense</button><div id="taList" style="margin-top:10px"></div></div>
-<div class="card"><h2>Attendance History</h2><div id="attList"></div><button class="secondary" id="attCsv" style="width:100%;margin-top:8px">Excel: Attendance</button></div>
+<div id="attSelfieWrap" class="sfa-selfie-row"><label class="secondary sfa-selfie-lbl" for="attSelfie">📷 Capture Selfie (optional)</label><input type="file" id="attSelfie" accept="image/*" capture="user" hidden><span class="muted" id="attSelfieInfo">No photo attached</span></div>
+<div class="actions"><button class="primary" id="attStart" style="flex:1">▶ Day In</button><button class="secondary" id="attSkip" type="button">Skip Day In</button><button class="primary" id="attClose" style="display:none;flex:1">🏁 Day Out</button></div>
+<p class="muted">GPS, time, proximity &amp; optional selfie are saved offline and synced automatically.</p></div>
+<div class="card"><h2>Today's Work Summary</h2><div id="attSummary"></div><div class="actions"><button class="primary" id="attEod" type="button" style="flex:1">📋 Full EOD Report</button><button class="secondary" id="attShare" style="flex:1">Share WhatsApp</button></div></div>
+</div>
+<div id="attTadaSec" style="display:none">
+<div class="card"><div class="itemtop"><h2>TA / DA &amp; Field Expense</h2><span class="sfa-st info" id="taMonthTot"></span></div>
+<div class="grid"><div><label>Expense Type</label><select id="taType"><option value="Conveyance">Conveyance (ভাড়া)</option><option value="Fuel">Bike Fuel (তেল)</option><option value="Food / DA">Food / DA (খাবার)</option><option value="Hotel / Stay">Night Stay (থাকা)</option><option value="Other">Other (অন্যান্য)</option></select></div><div><label>Amount (৳)</label><input id="taAmt" type="number" min="1" step="any" placeholder="0"></div></div>
+<div class="grid"><div><label>Distance (KM)</label><input id="taKm" type="number" min="0" step="any" placeholder="e.g. 18"></div><div><label>Claim Status</label><select id="taStatus"><option value="Claimed">Submitted / Claimed</option><option value="Approved">Approved</option></select></div></div>
+<label>Route / Purpose Note</label><input id="taNote" placeholder="e.g. Mirpur to Savar route">
+<div class="actions"><button class="primary" id="taAddBtn" type="button" style="flex:1">+ Save TA/DA Bill</button><button class="secondary" id="taShareBtn" type="button">Share Report</button></div>
+<div id="taList" style="margin-top:12px"></div></div>
+</div>
+<div id="attHistSec" style="display:none">
+<div class="card"><h2>Monthly Attendance Report</h2><div id="attMonthReport"></div><div class="actions"><button class="secondary" id="attCsv" style="flex:1">Excel: Attendance &amp; TA/DA</button><button class="secondary" id="attMonthWa" type="button" style="flex:1">WhatsApp Report</button></div></div>
+<div class="card"><h2>Daily Attendance History</h2><div id="attList"></div></div>
+</div>
 </section>
 
 <section id="dash" class="panel">
 <div class="dhead"><div class="dav" id="dAv">K</div><div class="dtx"><b id="dName">Welcome</b><small id="dRole"></small></div><button type="button" class="dsync" id="dSync">&#8635; Sync</button></div>
 <div class="seg2" id="dRange"></div>
 <div class="grid" id="dCustom" style="display:none"><div><label>From</label><input type="date" id="dFrom"></div><div><label>To</label><input type="date" id="dTo"></div></div>
-<div class="card dring"><h3>Target vs. Achievements</h3><div id="dRing"></div></div>
+<div class="card dring"><div class="itemtop"><h3>Target vs. Achievements</h3><div class="seg sfa-mini-seg" id="dTgtMode"><button type="button" data-tm="invoice" class="on">Invoice</button><button type="button" data-tm="delivered">Delivered</button></div></div><div id="dRing"></div></div>
 <div class="stats2"><div class="sc" id="dOutlets"></div><div class="sc" id="dMemo"></div></div>
 <div class="card"><h2 id="dashHello">Dashboard</h2><div class="muted" id="dAtt" style="margin-bottom:8px;font-weight:600"></div>
 <div class="stats"><div class="stat"><small>Today's Sales</small><strong id="dToday">৳0</strong></div><div class="stat"><small>Last 7 Days</small><strong id="dWeek">৳0</strong></div><div class="stat"><small>This Month's Sales</small><strong id="dMonth">৳0</strong></div><div class="stat"><small>This Month's Orders</small><strong id="dOrders">0</strong></div><div class="stat"><small>Collected (Month)</small><strong id="dCollected">৳0</strong></div><div class="stat dueonly"><small>Total Outstanding Due</small><strong id="dDue">৳0</strong></div></div></div>
 <div class="card"><h2>Monthly Target</h2><div id="dTarget"></div></div>
+<div class="card"><h2>Performance Leaderboard</h2><div id="dLeader"></div></div>
 <div class="card"><h2>Sales - Last 7 Days</h2><div class="bars" id="dBars"></div></div>
 <div class="card"><h2>Top 5 Products (This Month)</h2><div id="dTop"></div></div>
 <div class="card"><h2>Sales by Road (This Month)</h2><div id="dRoads"></div></div>
 <div class="card"><h2>Top 5 Shops (This Month)</h2><div id="dShops"></div></div>
 </section>
 
-<section id="orders" class="panel"><div class="card"><div class="itemtop"><h2>Orders</h2><button class="secondary sfa-sm-btn" id="ordChallanBtn" type="button">🚚 Van Challan</button></div>
-<div class="grid"><div><label>Period</label><select id="ordPeriod"><option value="day">Day</option><option value="month">Month</option><option value="all">All</option></select></div><div><label>Date</label><input type="date" id="filterDate"></div></div>
-<div class="grid"><div><label>Road</label><select id="filterRoad"></select></div><div><label>Status</label><select id="ordStatusFilter"><option value="all">All Status</option><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option><option value="Delivered">Delivered</option></select></div></div>
-<label>Search shop</label><input id="ordSearch" placeholder="Shop name">
+<section id="orders" class="panel"><div class="card"><div class="itemtop"><h2>Orders &amp; Delivery</h2><button class="secondary sfa-sm-btn" id="ordChallanBtn" type="button">🚚 Van Challan</button></div>
+<div class="sfa-kpis" id="ordSummaryKpis"></div>
+<div class="grid" style="margin-top:8px"><div><label>Period</label><select id="ordPeriod"><option value="day">Day</option><option value="month">Month</option><option value="all">All</option></select></div><div><label>Date</label><input type="date" id="filterDate"></div></div>
+<div class="grid"><div><label>Road</label><select id="filterRoad"></select></div><div><label>Status</label><select id="ordStatusFilter"><option value="all">All Status</option><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option><option value="Dispatched">Dispatched</option><option value="Delivered">Delivered</option><option value="Returned">Returned</option></select></div></div>
+<div class="grid"><div><label>Order Type</label><select id="ordTypeFilter"><option value="all">All Types</option><option value="secondary">Secondary (Outlet)</option><option value="primary">Primary (Company)</option></select></div><div><label>Search shop</label><input id="ordSearch" placeholder="Shop name"></div></div>
 <div class="total"><span id="ordersCount" class="muted"></span><span id="ordersSum"></span></div>
 <div id="ordersList"></div></div></section>
 
 <section id="dues" class="panel">
 <div class="card"><h2>Dues &amp; Collection</h2>
 <div class="stats"><div class="stat"><small>Total Outstanding</small><strong id="duesTotal">৳0</strong></div><div class="stat"><small>Shops with Due</small><strong id="duesCount">0</strong></div></div></div>
-<div class="card"><h2>Collect Payment</h2>
+<div class="card"><h2>Collect Payment / Advance</h2>
 <label>Shop</label><input id="payShop" autocomplete="off" placeholder="Type shop name"><div class="sug" id="paySug"></div>
 <div class="srow" id="payInfo"></div>
 <div class="grid"><div><label>Amount (৳)</label><input id="payAmount" type="number" min="0" step="any" placeholder="0"></div><div><label>Date</label><input type="date" id="payDate"></div></div>
-<label>Note (optional)</label><input id="payNote" placeholder="e.g. cash / bKash">
+<div class="grid"><div><label>Payment Type</label><select id="payKind"><option value="due">Due Collection</option><option value="advance">Advance Payment</option></select></div><div><label>Method</label><select id="payMethod"><option value="Cash">Cash (নগদ)</option><option value="bKash / Nagad">bKash / Nagad</option><option value="Bank / Cheque">Bank / Cheque</option></select></div></div>
+<div class="grid"><div><label>Status</label><select id="payStatus"><option value="Settled">Settled (জমা)</option><option value="Pending">Pending Clearance</option></select></div><div><label>Note (optional)</label><input id="payNote" placeholder="Ref / slip no"></div></div>
 <button class="primary" id="savePay" style="width:100%;margin-top:10px">Save Payment</button></div>
-<div class="card"><h2>Shops with Due</h2>
+<div class="card"><h2>Shops with Due / Advance</h2>
 <div class="grid"><div><label>Road</label><select id="dueRoad"></select></div><div><label>Search</label><input id="dueSearch" placeholder="Shop name"></div></div>
 <div id="dueList"></div></div>
-<div class="card"><h2>Recent Payments</h2><div id="payList"></div></div>
+<div class="card"><h2>Payment History</h2><div id="payList"></div></div>
 </section>
 
-<section id="report" class="panel"><div class="card"><h2>Sales Report</h2>
+<section id="report" class="panel"><div class="card"><h2>Sales &amp; Return Report</h2>
 <div class="grid"><div><label>Period</label><select id="repPeriod"><option value="day">Day</option><option value="month">Month</option></select></div><div><label>Date</label><input type="date" id="reportDate"></div></div>
 <label>Road</label><select id="reportRoad"></select>
-<div class="stats" style="margin-top:12px"><div class="stat"><small>Total Sales</small><strong id="rSales">৳0</strong></div><div class="stat"><small>Orders</small><strong id="rCount">0</strong></div><div class="stat"><small>Total Quantity</small><strong id="rQty">0</strong></div><div class="stat"><small>Shops</small><strong id="rShops">0</strong></div><div class="stat"><small>Discounts Given</small><strong id="rDisc">৳0</strong></div><div class="stat"><small>Returns / Damage</small><strong id="rRet">৳0</strong></div></div>
+<div class="stats" style="margin-top:12px"><div class="stat"><small>Total Sales</small><strong id="rSales">৳0</strong></div><div class="stat"><small>Delivered Sales</small><strong id="rDeliv">৳0</strong></div><div class="stat"><small>Orders</small><strong id="rCount">0</strong></div><div class="stat"><small>Shops Covered</small><strong id="rShops">0</strong></div><div class="stat"><small>Discounts Given</small><strong id="rDisc">৳0</strong></div><div class="stat"><small>Returns / Damage</small><strong id="rRet">৳0</strong></div></div>
 <div class="actions"><button class="primary" id="repChallanBtn" type="button">🚚 Van Challan</button><button class="secondary" id="repEodBtn" type="button">📋 EOD Report</button><button class="secondary" id="csvLines">Excel: Order Lines</button><button class="secondary" id="csvShops">Excel: Shop Summary</button></div></div>
 <div class="card"><h2>Summary by Road</h2><div class="scroll" id="roadReport"></div><div id="pendingShops"></div></div>
 <div class="card"><h2>Summary by Product</h2><div class="scroll" id="productReport"></div></div><div class="card"><h2>Summary by Shop</h2><div class="scroll" id="shopReport"></div></div></section>
 
 <section id="shops" class="panel">
-<div class="card"><h2>Road Settings</h2><p class="muted">Enter each road's name and tick the days you visit it (a road can have more than one day). On those days the road is pre-selected when you create an order.</p><div id="roadSettings"></div></div>
-<div class="card"><h2 id="shopFormTitle">Save Shop</h2><label>Shop Name</label><input id="sName" placeholder="Shop name"><label>Road</label><select id="sRoad"></select><div class="grid"><div><label>Outlet Type</label><select id="sType"><option value="">General / Grocery</option><option value="Super Shop">Super Shop</option><option value="Hotel / Restaurant">Hotel / Restaurant</option><option value="Bakery / Fast Food">Bakery / Fast Food</option><option value="Departmental">Departmental</option></select></div><div><label>Freezer Asset</label><select id="sFreezer"><option value="">Not Set</option><option value="Company">Company Freezer</option><option value="Own">Own Freezer</option><option value="Service">Needs Service</option><option value="None">No Freezer</option></select></div></div><label>Address</label><input id="sAddress" placeholder="Shop address"><label>Mobile</label><input id="sPhone" inputmode="tel" placeholder="Mobile number"><label>Opening due (৳, optional)</label><input id="sOpening" type="number" step="any" placeholder="0"><div class="srow" style="margin-top:10px"><button class="secondary" id="sGpsBtn" type="button">📍 Tag GPS Location</button><span class="muted" id="sGpsInfo"></span></div><div class="actions"><button class="primary" id="saveShop">Save Shop</button><button class="secondary" id="cancelEdit" style="display:none">Cancel</button></div></div>
-<div class="card"><h2>Add Many Shops at Once</h2><p class="muted">Write one shop per line: <b>Name, Address, Mobile</b> (address and mobile are optional). You can copy and paste from Excel or notes.</p><label>Add to which road</label><select id="bulkRoad"></select><label>Shop list</label><textarea id="bulkText" placeholder="Rahim Store, Mirpur 10, 01712345678&#10;Karim Food, Kazipara"></textarea><button class="primary" id="bulkAdd" style="margin-top:10px">Add List</button></div>
-<div class="card"><h2>Saved Shops <span class="muted" id="shopTotal"></span></h2><div class="grid"><div><label>Road</label><select id="shopRoadFilter"></select></div><div><label>Search</label><input id="shopSearch" placeholder="Name / address"></div></div><div class="muted" id="roadCounts" style="margin-top:8px"></div><div id="shopList"></div></div>
+<div class="card" style="padding:10px"><div class="stk-tabs" id="shopTabs"><button type="button" data-st="list" class="on">🏪 Outlets</button><button type="button" data-st="add">➕ Add / Edit</button><button type="button" data-st="roads">🗺️ Routes</button><button type="button" data-st="assets">❄️ Assets</button></div></div>
+<div id="shopListSec">
+<div class="card"><div class="itemtop"><h2>Outlets &amp; Coverage <span class="muted" id="shopTotal"></span></h2><div style="display:flex;gap:6px"><button class="secondary sfa-sm-btn" id="shopNearBtn" type="button">📍 Nearby</button><button class="secondary sfa-sm-btn" id="shopMapBtn" type="button">🗺️ Map</button></div></div>
+<div id="shopCovBar"></div>
+<div class="grid"><div><label>Road</label><select id="shopRoadFilter"></select></div><div><label>Category</label><select id="shopCatFilter"><option value="all">All Categories</option><option value="Retail">Retail</option><option value="Wholesale">Wholesale</option><option value="HORECA">HORECA</option><option value="Super Shop">Super Shop</option><option value="Dealer">Dealer</option></select></div></div>
+<label>Search outlet</label><input id="shopSearch" placeholder="Shop name / owner / address / mobile">
+<div class="muted" id="roadCounts" style="margin-top:8px"></div><div id="shopList"></div></div>
+</div>
+<div id="shopAddSec" style="display:none">
+<div class="card"><h2 id="shopFormTitle">Create New Outlet</h2>
+<label>Outlet / Shop Name</label><input id="sName" placeholder="Shop name">
+<div class="grid"><div><label>Owner Name</label><input id="sOwner" placeholder="Owner / Proprietor"></div><div><label>Mobile Number</label><input id="sPhone" inputmode="tel" placeholder="017XXXXXXXX"></div></div>
+<div class="grid"><div><label>Road / Route</label><select id="sRoad"></select></div><div><label>Visit Sequence #</label><input id="sSeq" type="number" min="1" step="1" placeholder="e.g. 1"></div></div>
+<div class="grid"><div><label>Outlet Category</label><select id="sCat"><option value="Retail">Retail (খুচরা)</option><option value="Wholesale">Wholesale (পাইকারি)</option><option value="HORECA">HORECA (হোটেল/রেস্তোরাঁ)</option><option value="Super Shop">Super Shop</option><option value="Dealer">Dealer / Sub-Dist</option></select></div><div><label>Outlet Type</label><select id="sType"><option value="">General / Grocery</option><option value="Super Shop">Super Shop</option><option value="Hotel / Restaurant">Hotel / Restaurant</option><option value="Bakery / Fast Food">Bakery / Fast Food</option><option value="Departmental">Departmental</option><option value="Frozen Mart">Frozen Mart</option></select></div></div>
+<div class="grid"><div><label>Freezer Asset</label><select id="sFreezer"><option value="">Not Set</option><option value="Company">Company Freezer</option><option value="Own">Own Freezer</option><option value="Service">Needs Service</option><option value="None">No Freezer</option></select></div><div><label>Asset ID / Size</label><input id="sAssetId" placeholder="e.g. KFK-300L-12"></div></div>
+<label>Shop Address</label><input id="sAddress" placeholder="Full outlet address">
+<label>Opening due (৳, optional)</label><input id="sOpening" type="number" step="any" placeholder="0">
+<div class="srow" style="margin-top:10px"><button class="secondary" id="sGpsBtn" type="button">📍 Pin GPS Location</button><span class="muted" id="sGpsInfo"></span></div>
+<div class="actions"><button class="primary" id="saveShop">Save Outlet</button><button class="secondary" id="cancelEdit" style="display:none">Cancel</button></div></div>
+<div class="card"><h2>Add Many Shops at Once</h2><p class="muted">Write one shop per line: <b>Name, Address, Mobile</b> (address and mobile are optional). Paste from Excel or notes.</p><label>Add to which road</label><select id="bulkRoad"></select><label>Shop list</label><textarea id="bulkText" placeholder="Rahim Store, Mirpur 10, 01712345678&#10;Karim Food, Kazipara"></textarea><button class="primary" id="bulkAdd" style="margin-top:10px">Add List</button></div>
+</div>
+<div id="shopRoadsSec" style="display:none">
+<div class="card"><div class="itemtop"><h2>Sales Routes &amp; PJP</h2><button class="primary sfa-sm-btn" id="addRoadBtn" type="button">+ Add Route</button></div><p class="muted">Create routes, assign SR name, and select weekly PJP visit days.</p><div id="roadSettings"></div></div>
+</div>
+<div id="shopAssetsSec" style="display:none">
+<div class="card"><h2>Asset &amp; Freezer Registry</h2><div class="sfa-kpis" id="assetKpis"></div><div class="chips-row" id="assetFilter"></div><div id="assetList"></div></div>
+</div>
 </section>
 
 <section id="products" class="panel">
@@ -184,15 +227,25 @@
 <div id="binList"></div>
 </section>
 <section id="prof" class="panel">
-<div class="card"><h2>Profile</h2><label>Your Name</label><input id="pName" placeholder="Your name"><label>Designation / Role</label><input id="pRole" placeholder="e.g. Sales Representative"><label>Company / Distributor</label><input id="pCompany" placeholder="Company name"><label>Mobile</label><input id="pPhone" inputmode="tel" placeholder="Mobile number"><label>Monthly sales target (৳)</label><input id="pTarget" type="number" min="0" step="any" placeholder="e.g. 500000"><button class="primary" id="saveProfile" style="margin-top:12px">Save Profile</button></div>
+<div class="card"><h2>Account, Role &amp; Targets</h2>
+<div class="grid"><div><label>Your Name</label><input id="pName" placeholder="Your name"></div><div><label>Role / Access</label><select id="pRole"><option value="Sales Representative (SR)">Sales Representative (SR)</option><option value="Delivery Rep (DSR)">Delivery Rep (DSR)</option><option value="Territory Officer / TSM">Territory Officer / TSM</option><option value="Distributor Admin">Distributor Admin</option></select></div></div>
+<div class="grid"><div><label>Company / Distributor</label><input id="pCompany" placeholder="Company name"></div><div><label>Mobile</label><input id="pPhone" inputmode="tel" placeholder="Mobile number"></div></div>
+<div class="grid"><div><label>Monthly Sales Target (৳)</label><input id="pTarget" type="number" min="0" step="any" placeholder="e.g. 500000"></div><div><label>Daily Visit Target</label><input id="pVisitTarget" type="number" min="1" step="1" placeholder="e.g. 20"></div></div>
+<div class="grid"><div><label>Target Basis</label><select id="pTgtMode"><option value="invoice">Invoice-based (Order)</option><option value="delivered">Delivery-based (Delivered)</option></select></div><div><label>Geofence Radius</label><select id="pRadius"><option value="50">50 meters</option><option value="100">100 meters</option><option value="200">200 meters</option><option value="500">500 meters</option></select></div></div>
+<div class="srow" style="margin-top:10px"><button class="secondary" id="pHubGpsBtn" type="button">📍 Pin Base / Hub GPS</button><span class="muted" id="pHubInfo"></span></div>
+<button class="primary" id="saveProfile" style="margin-top:12px;width:100%">Save Account &amp; Targets</button></div>
+<div class="card"><h2>Security &amp; Permissions</h2>
+<div id="bioCard" style="margin-bottom:10px"></div>
+<label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin-top:6px"><input type="checkbox" id="skipDayChk" style="width:auto;margin-top:3px"><span>Allow "Skip Day In" on Attendance<br><span class="muted" style="font-weight:400">Permits recording orders/visits when Day In is skipped with an exception reason.</span></span></label>
+<label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin-top:10px"><input type="checkbox" id="orderOnlyChk" style="width:auto;margin-top:3px"><span>Order-only mode (hide Dues &amp; Collection)<br><span class="muted" style="font-weight:400">Enable only if a separate DSR collects all payments.</span></span></label></div>
 <div class="card" id="syncCard" style="display:none"></div>
-<div class="card"><h2>Work Mode</h2><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="orderOnlyChk" style="width:auto;margin-top:3px"><span>I only take orders. My DSR delivers and collects the money.<br><span class="muted" style="font-weight:400">Hides dues, collection and balance in the app and on bills. Untick to show them.</span></span></label></div>
-<div class="card"><h2>Product Offers</h2><p class="muted">When the company runs an offer, add it here (e.g. spend ৳5,000 → 10 pcs Cup free). In a new order the app will remind you and add the free item with one tap. It repeats for every full amount (৳10,000 gives it twice). Switch an offer off when it ends.</p><div id="offerList"></div>
-<label>Spend at least (৳)</label><input id="ofMin" type="number" min="1" step="any" placeholder="5000">
+<div class="card"><h2>Promotions &amp; Trade Offers</h2><p class="muted">Create free-item schemes or automatic percentage trade discounts. Performance is tracked automatically.</p><div id="offerList"></div>
+<div class="grid"><div><label>Promotion Type</label><select id="ofType"><option value="gift">Free Gift Offer</option><option value="disc">Auto Trade Discount (%)</option></select></div><div><label>Spend at least (৳)</label><input id="ofMin" type="number" min="1" step="any" placeholder="5000"></div></div>
 <label>Counted on</label><select id="ofScope"><option value="all">All products</option><option value="ice">Ice Cream only</option><option value="frozen">Frozen only</option></select>
-<label>Free product</label><input id="ofProd" list="ofProdList" placeholder="Search product" autocomplete="off"><datalist id="ofProdList"></datalist>
-<div class="grid"><div><label>Free quantity</label><input id="ofQty" type="number" min="1" step="1" placeholder="10"></div><div><label>Unit</label><select id="ofUnit"><option value="pc">Pieces</option><option value="ctn">Carton</option></select></div></div>
-<div class="actions"><button class="primary" id="ofAdd">Add Offer</button></div></div>
+<div id="ofGiftFields"><label>Free product</label><input id="ofProd" list="ofProdList" placeholder="Search product" autocomplete="off"><datalist id="ofProdList"></datalist>
+<div class="grid"><div><label>Free quantity</label><input id="ofQty" type="number" min="1" step="1" placeholder="10"></div><div><label>Unit</label><select id="ofUnit"><option value="pc">Pieces</option><option value="ctn">Carton</option></select></div></div></div>
+<div id="ofDiscField" style="display:none"><label>Auto Discount (%)</label><input id="ofPct" type="number" min="0.5" max="100" step="any" placeholder="e.g. 5"></div>
+<div class="actions"><button class="primary" id="ofAdd">Add Promotion</button></div></div>
 <div class="card"><h2>Data &amp; Backup</h2><p class="muted" id="bkInfo"></p><div class="actions"><button class="primary" id="backup">Backup Data</button><label class="secondary" style="display:inline-block">Restore Backup<input type="file" id="restoreFile" accept=".json" hidden></label></div></div>
 <div class="card"><h2>Data Summary</h2><div class="muted" id="pStats"></div></div>
 </section>
@@ -207,5 +260,6 @@
 
     <div id="root"></div>
     <script src="./kfk-app.js" defer></script>
+    <script src="./kfk-sfa.js" defer></script>
   </body>
 </html>

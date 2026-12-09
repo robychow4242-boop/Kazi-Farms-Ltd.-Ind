@@ -19,6 +19,7 @@ export default defineConfig(() => {
           'catalog.js',
           'kfk.css',
           'kfk-app.js',
+          'kfk-sfa.js',
           'icons/*.png',
           'cat/**/*.webp',
         ],

@@ -19,6 +19,7 @@ const ICON={
  prof:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
  dues:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1"/>',
  share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/>',
+ tada:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
  more:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
  filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',
  offer:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
@@ -47,15 +48,16 @@ function guessCat(n){
  if(/paratha|roti|puri|filo/.test(s))return'bread';
  return'snack';
 }
-const MIN_ROADS=6;
-function fixRoads(a){a=a.slice();while(a.length<MIN_ROADS)a.push({name:'Road '+(a.length+1),days:[]});return a.map((r,i)=>({name:((r.name||'').replace(/^রোড\s*(\d+)$/,'Road $1'))||('Road '+(i+1)),days:Array.isArray(r.days)?r.days.map(String):((r.day===''||r.day==null)?[]:[String(r.day)])}));}
-const ORDER_STATUSES=['Pending','Confirmed','Delivered'];
+const MIN_ROADS=1;
+function fixRoads(a){a=a.slice();if(!a.length)for(let i=0;i<6;i++)a.push({name:'Road '+(i+1),days:[],sr:''});return a.map((r,i)=>({name:((r.name||'').replace(/^রোড\s*(\d+)$/,'Road $1'))||('Road '+(i+1)),sr:r.sr||'',days:Array.isArray(r.days)?r.days.map(String):((r.day===''||r.day==null)?[]:[String(r.day)])}));}
+const ORDER_STATUSES=['Pending','Confirmed','Dispatched','Delivered','Returned'];
 function itemTotal(t,q,p){return t==='free'?0:(t==='return'?-q*p:q*p)}
 function normOrder(o){
- o.items=(o.items||[]).map(i=>{let t=i.type||'sale';return {name:i.name,qty:num(i.qty),price:num(i.price),type:t,total:i.total!=null?num(i.total):itemTotal(t,num(i.qty),num(i.price))}});
+ o.items=(o.items||[]).map(i=>{let t=i.type||'sale';return {name:i.name,qty:num(i.qty),price:num(i.price),type:t,reason:i.reason||'',total:i.total!=null?num(i.total):itemTotal(t,num(i.qty),num(i.price))}});
  o.discount=num(o.discount);if(o.subtotal==null)o.subtotal=o.items.reduce((a,x)=>a+x.total,0);
  if(o.total==null)o.total=o.subtotal-o.discount;o.total=num(o.total);
  o.status=ORDER_STATUSES.includes(o.status)?o.status:'Confirmed';
+ o.ordType=o.ordType==='primary'?'primary':'secondary';
  return o;
 }
 function nextOrderNo(d){
@@ -164,7 +166,7 @@ function setupSuggest(){
   inp.addEventListener('blur',()=>{t=setTimeout(hide,250)});
   box.addEventListener('click',e=>{let d=e.target.closest('div[data-i]');if(!d)return;clearTimeout(t);let it=box._list[Number(d.dataset.i)];inp.value=it.value;hide();onPick(it);});
  }
- attach('productSearch','productSug',()=>products.map(p=>({label:p.name,tag:(CATS[p.cat]||'Other')+stkTag(p.name),cls:p.cat||'other',price:money(p.trade),value:p.name})),()=>{$('productSearch').dispatchEvent(new Event('input'));$('productSug').classList.remove('show');$('qty').focus();});
+ attach('productSearch','productSug',()=>products.filter(p=>!p.hidden).map(p=>({label:p.name,tag:(CATS[p.cat]||'Other')+(p.oos?' · Out of Stock':'')+stkTag(p.name),cls:p.cat||'other',price:money(p.trade),value:p.name})),()=>{$('productSearch').dispatchEvent(new Event('input'));$('productSug').classList.remove('show');$('qty').focus();});
  attach('shopName','shopSug',()=>{let r=Number($('orderRoad').value);return shops.filter(s=>sroad(s)===r||sroad(s)<0).map(s=>({label:s.name,tag:s.address||'',cls:'shop',value:s.name}))},()=>{onShopInput();$('shopSug').classList.remove('show');});
  attach('payShop','paySug',()=>{let b=allBalances();return shops.map(s=>({label:s.name,tag:(s.address||'')+(b[lc(s.name)]>0?' · Due '+money(b[lc(s.name)]):''),cls:'shop',value:s.name}))},()=>{renderPayInfo();$('paySug').classList.remove('show');$('payAmount').focus();});
 }
@@ -180,21 +182,49 @@ function addItem(){
  if(!p){alert('Please select a valid product from the list.');return}
  if(!(q>0)){alert('Enter a valid quantity.');return}
  let g=stkGuard(p.name,q,lineType);if(g.stop){alert(g.msg);return}
- cart.push({name:p.name,qty:q,price:p.trade,type:lineType,total:itemTotal(lineType,q,p.trade)});
+ let ln={name:p.name,qty:q,price:p.trade,type:lineType,total:itemTotal(lineType,q,p.trade)};
+ if(lineType==='return'&&$('retReason'))ln.reason=$('retReason').value;
+ cart.push(ln);
  $('productSearch').value='';$('qty').value='';$('unitPrice').value='';calcLine();renderCart();if(g.msg)toast('⚠ '+g.msg);
 }
-const orderOnly=()=>profile.orderOnly!==false;
-function applyMode(){document.body.classList.toggle('orderonly',orderOnly());let c=$('orderOnlyChk');if(c)c.checked=orderOnly();}
-/* ---------- product offers ---------- */
+const orderOnly=()=>profile.orderOnly===true;
+const geoRadius=()=>Math.max(20,num(profile.geoRadius)||100);
+const visitTarget=()=>Math.max(1,num(profile.visitTarget)||20);
+let ordType='secondary';
+function applyMode(){document.body.classList.toggle('orderonly',orderOnly());let c=$('orderOnlyChk');if(c)c.checked=orderOnly();let sk=$('skipDayChk');if(sk)sk.checked=profile.skipDayAllowed!==false;}
+/* ---------- product offers & trade promotions ---------- */
 const OF_SCOPE={all:'',ice:' on Ice Cream',frozen:' on Frozen'};
 function offerQty(o){return o.unit==='ctn'?o.qty*ppcOf(o.product):o.qty}
 function offerGift(o){let q=o.qty,u=o.unit==='ctn'?(q>1?'cartons':'carton'):(q>1?'pcs':'pc');return q+' '+u+' '+o.product}
-function offerText(o){return 'Spend '+money(o.min)+(OF_SCOPE[o.scope]||'')+' → '+offerGift(o)+' free'}
+function offerText(o){if(o.type==='disc')return 'Spend '+money(o.min)+(OF_SCOPE[o.scope]||'')+' → Auto '+o.pct+'% Trade Discount';return 'Spend '+money(o.min)+(OF_SCOPE[o.scope]||'')+' → '+offerGift(o)+' free'}
 function offerBase(o){return cart.reduce((a,x)=>{if(x.type==='free')return a;let p=products.find(y=>lc(y.name)===lc(x.name)),ice=!!(p&&p.cat==='ice');if(o.scope==='ice'&&!ice)return a;if(o.scope==='frozen'&&ice)return a;return a+x.total},0)}
+function autoPromoDiscount(sub){
+ let best=0,label='';
+ offers.filter(o=>o.on!==false&&o.type==='disc').forEach(o=>{
+  let base=offerBase(o);
+  if(base>=o.min){let d=Math.round(Math.max(0,base)*num(o.pct))/100;if(d>best){best=d;label=o.pct+'% Trade Promo';}}
+ });
+ return{amt:best,label};
+}
+function offerPerf(o){
+ let hits=0,sales=0;
+ orders.forEach(ord=>{
+  if(o.type==='disc'){
+   if(ord.promoId===o.id||(ord.discount>0&&ord.subtotal>=o.min)){hits++;sales+=ord.total;}
+  }else if((ord.items||[]).some(i=>i.offerId===o.id)){hits++;sales+=ord.total;}
+ });
+ return{hits,sales};
+}
 function renderOffers(){
  let el=$('offerBox');if(!el)return;let h='';
  offers.filter(o=>o.on!==false).forEach(o=>{
-  let base=offerBase(o),n=Math.floor(base/o.min+1e-9),per=offerQty(o),need=n*per,ln=cart.find(x=>x.offerId===o.id),have=ln?ln.qty:0;
+  let base=offerBase(o);
+  if(o.type==='disc'){
+   if(base>=o.min)h+=`<div class="offer ok">✓ Trade Promo active: ${o.pct}% auto discount (${money(Math.round(base*num(o.pct))/100)})</div>`;
+   else if(base>0)h+=`<div class="offer hint">Add ${money(o.min-base)} more${OF_SCOPE[o.scope]||''} → Auto ${o.pct}% Trade Discount</div>`;
+   return;
+  }
+  let n=Math.floor(base/o.min+1e-9),per=offerQty(o),need=n*per,ln=cart.find(x=>x.offerId===o.id),have=ln?ln.qty:0;
   if(n>=1&&have===need)h+=`<div class="offer ok">✓ Offer added: ${need} × ${esc(o.product)} free${n>1?' (×'+n+')':''}</div>`;
   else if(n>=1)h+=`<div class="offer"><b>🎁 ${esc(offerText(o))}</b><div>You qualify${n>1?' ×'+n:''}: ${need} × ${esc(o.product)} free</div><button type="button" class="primary" onclick="applyOffer(${o.id})">${have?'Update':'Add'} free item</button></div>`;
   else if(have)h+=`<div class="offer"><b>Offer no longer applies</b> (${esc(o.product)})<br><button type="button" class="secondary" onclick="applyOffer(${o.id})">Remove free item</button></div>`;
@@ -214,21 +244,28 @@ window.applyOffer=id=>{
 function renderOfferSettings(){
  let el=$('offerList');if(!el)return;
  let dl=$('ofProdList');if(dl&&!dl.children.length)dl.innerHTML=products.map(p=>`<option value="${esc(p.name)}">`).join('');
- el.innerHTML=offers.length?offers.map(o=>`<div class="ofrow ${o.on===false?'off':''}"><span>${esc(offerText(o))}${o.on===false?' <i>(off)</i>':''}</span><span class="acts"><button class="secondary" onclick="toggleOffer(${o.id})">${o.on===false?'Turn on':'Turn off'}</button><button class="secondary" onclick="delOffer(${o.id})">Delete</button></span></div>`).join(''):'<p class="muted">No offers yet.</p>';
+ el.innerHTML=offers.length?offers.map(o=>{let pf=offerPerf(o);return `<div class="ofrow ${o.on===false?'off':''}"><div><span>${esc(offerText(o))}${o.on===false?' <i>(off)</i>':''}</span><div class="sfa-meta">Applied ${pf.hits} times · Sales ${money(pf.sales)}</div></div><span class="acts"><button class="secondary" onclick="toggleOffer(${o.id})">${o.on===false?'Turn on':'Turn off'}</button><button class="secondary" onclick="delOffer(${o.id})">Delete</button></span></div>`}).join(''):'<p class="muted">No promotions yet.</p>';
 }
 window.toggleOffer=id=>{let o=offers.find(x=>x.id===id);if(o){o.on=o.on===false;save();renderOfferSettings();updateTotals()}};
-window.delOffer=id=>{if(!confirm('Delete this offer?'))return;offers=offers.filter(x=>x.id!==id);save();renderOfferSettings();updateTotals()};
+window.delOffer=id=>{if(!confirm('Delete this promotion?'))return;offers=offers.filter(x=>x.id!==id);save();renderOfferSettings();updateTotals()};
 function addOffer(){
- let min=num($('ofMin').value),q=Math.round(num($('ofQty').value)),name=$('ofProd').value.trim();
- let p=products.find(y=>lc(y.name)===lc(name));
+ let min=num($('ofMin').value),tp=$('ofType')?$('ofType').value:'gift';
  if(!(min>0)){alert('Enter the minimum purchase amount.');return}
+ if(tp==='disc'){
+  let pct=num($('ofPct').value);if(!(pct>0&&pct<=100)){alert('Enter discount % between 0.5 and 100.');return}
+  offers.push({id:Date.now(),type:'disc',min,scope:$('ofScope').value,pct,on:true});
+  save();$('ofMin').value='';$('ofPct').value='';renderOfferSettings();updateTotals();toast('Auto trade discount added.');return;
+ }
+ let q=Math.round(num($('ofQty').value)),name=$('ofProd').value.trim();
+ let p=products.find(y=>lc(y.name)===lc(name));
  if(!p){alert('Pick the free product from the list (it must be in Products & Prices).');return}
  if(!(q>0)){alert('Enter the free quantity.');return}
- offers.push({id:Date.now(),min,scope:$('ofScope').value,product:p.name,qty:q,unit:$('ofUnit').value,on:true});
- save();$('ofMin').value=$('ofProd').value=$('ofQty').value='';renderOfferSettings();updateTotals();toast('Offer added.');
+ offers.push({id:Date.now(),type:'gift',min,scope:$('ofScope').value,product:p.name,qty:q,unit:$('ofUnit').value,on:true});
+ save();$('ofMin').value=$('ofProd').value=$('ofQty').value='';renderOfferSettings();updateTotals();toast('Promotion added.');
 }
 function discInfo(sub){
  let v=String($('discount').value||'').trim().replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[٪％]/g,'%');
+ if(!v){let ap=autoPromoDiscount(sub);return{pct:0,amt:ap.amt,auto:ap.label}}
  if(v.indexOf('৳')>=0)return{pct:0,amt:Math.max(0,num(v.replace(/[৳,\s]/g,'')))};
  let p=Math.max(0,num(v.replace(/[%\s]/g,'')));
  return{pct:p,amt:Math.round(Math.max(0,sub)*p)/100};
@@ -236,11 +273,11 @@ function discInfo(sub){
 function orderTotals(){
  let sub=cart.reduce((a,x)=>a+x.total,0),di=discInfo(sub),disc=di.amt,total=sub-disc,paid=Math.max(0,num($('paidNow').value));
  let prev=$('shopName').value.trim()?balanceOf($('shopName').value,editingId):0;
- return{sub,disc,pct:discInfo(sub).pct,total,paid,prev,after:Math.round((prev+total-paid)*100)/100};
+ return{sub,disc,pct:di.pct||0,auto:di.auto||'',total,paid,prev,after:Math.round((prev+total-paid)*100)/100};
 }
-function updateTotals(){renderOffers();let t=orderTotals();let dh=$('discHint');if(dh)dh.textContent=t.pct?(t.pct+'% of '+money(t.sub)+' = '+money(t.disc)):'';$('subTotal').textContent=money(t.sub);$('grandTotal').textContent=money(t.total);$('prevDue').textContent=money(t.prev);$('dueAfter').textContent=money(t.after);if(window.updateCartBar)updateCartBar();}
+function updateTotals(){renderOffers();let t=orderTotals();let dh=$('discHint');if(dh)dh.textContent=t.auto?(t.auto+': -'+money(t.disc)):(t.pct?(t.pct+'% of '+money(t.sub)+' = '+money(t.disc)):'');$('subTotal').textContent=money(t.sub);$('grandTotal').textContent=money(t.total);$('prevDue').textContent=money(t.prev);$('dueAfter').textContent=money(t.after);if(window.updateCartBar)updateCartBar();}
 function renderCart(){
- $('cart').innerHTML=cart.length?cart.map((x,i)=>`<div class="item"><div class="itemtop"><b>${esc(x.name)}${x.type!=='sale'?'<span class="badge b-'+x.type+'">'+(x.type==='free'?'Free':'Return')+'</span>':''}</b><button class="danger" onclick="removeCart(${i})">Remove</button></div><div class="muted">${x.qty} × ${money(x.price)} = <span class="price">${money(x.total)}</span></div></div>`).join(''):'<div class="empty">No products added yet</div>';
+ $('cart').innerHTML=cart.length?cart.map((x,i)=>`<div class="item"><div class="itemtop"><b>${esc(x.name)}${x.type!=='sale'?'<span class="badge b-'+x.type+'">'+(x.type==='free'?'Free':'Return'+(x.reason?' · '+esc(x.reason):''))+'</span>':''}</b><button class="danger" onclick="removeCart(${i})">Remove</button></div><div class="muted">${x.qty} × ${money(x.price)} = <span class="price">${money(x.total)}</span></div></div>`).join(''):'<div class="empty">No products added yet</div>';
  updateTotals();
 }
 window.removeCart=i=>{cart.splice(i,1);renderCart()};
@@ -291,7 +328,8 @@ window.repeatLast=()=>{
  renderCart();toast('Last order loaded. Check quantities, then save.');
 };
 function resetOrderForm(){
- cart=[];editingId=null;
+ cart=[];editingId=null;ordType='secondary';
+ document.querySelectorAll('#ordTypeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.ot==='secondary'));
  ['orderNo','orderNote','shopName','shopAddress','shopPhone','discount','paidNow','productSearch','qty','unitPrice'].forEach(id=>$(id).value='');
  $('orderNo').dataset.manual='';$('orderNo').value=nextOrderNo($('orderDate').value||today());
  if($('orderStatus'))$('orderStatus').value='Confirmed';
@@ -312,13 +350,13 @@ function saveOrder(){
  let status=$('orderStatus')?$('orderStatus').value:'Confirmed';
  let d=$('orderDate').value||today();
  let no=$('orderNo').value.trim()||nextOrderNo(d);
- let order={id,date:d,no,road,shop:name,address:$('shopAddress').value.trim(),phone:$('shopPhone').value.trim(),note:$('orderNote').value.trim(),status,items:cart.map(x=>({...x})),subtotal:t.sub,discount:t.disc,discPct:t.pct||0,total:t.total};
+ let order={id,date:d,no,road,ordType,shop:name,address:$('shopAddress').value.trim(),phone:$('shopPhone').value.trim(),note:$('orderNote').value.trim(),status,deliveredAt:status==='Delivered'?new Date().toISOString():'',items:cart.map(x=>({...x})),subtotal:t.sub,discount:t.disc,discPct:t.pct||0,total:t.total};
  if(editingId){
   let i=orders.findIndex(o=>o.id===editingId);
-  if(i>=0){if(orders[i].checkin)order.checkin=orders[i].checkin;orders[i]=order;}else orders.push(order);
+  if(i>=0){if(orders[i].checkin)order.checkin=orders[i].checkin;if(orders[i].deliveredAt&&status==='Delivered')order.deliveredAt=orders[i].deliveredAt;orders[i]=order;}else orders.push(order);
   payments=payments.filter(p=>p.orderId!==editingId);
  }else orders.push(order);
- if(t.paid>0)payments.push({id:id+1,date:order.date,shop:name,amount:t.paid,note:'Paid with order',orderId:id});
+ if(t.paid>0)payments.push({id:id+1,date:order.date,shop:name,amount:t.paid,kind:'due',method:'Cash',status:'Settled',note:'Paid with order',orderId:id});
  let ex=findShop(name);
  if(!ex)shops.push({name,address:order.address,phone:order.phone,road});
  else{if(!ex.address)ex.address=order.address;if(!ex.phone)ex.phone=order.phone;if(sroad(ex)<0)ex.road=road;}
@@ -328,7 +366,9 @@ function saveOrder(){
 }
 function startEdit(id){
  let o=orders.find(x=>x.id===id);if(!o)return;
- editingId=id;cart=o.items.map(x=>({...x}));
+ if(o.status==='Delivered'&&!confirm('This order is already marked Delivered. Edit before settlement?'))return;
+ editingId=id;cart=o.items.map(x=>({...x}));ordType=o.ordType||'secondary';
+ document.querySelectorAll('#ordTypeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.ot===ordType));
  $('orderDate').value=o.date;$('orderNo').value=o.no||'';$('shopName').value=o.shop;$('shopAddress').value=o.address||'';$('shopPhone').value=o.phone||'';$('orderNote').value=o.note||'';
  if($('orderStatus'))$('orderStatus').value=o.status||'Confirmed';
  if(oroad(o)>=0)$('orderRoad').value=String(oroad(o));
@@ -343,27 +383,35 @@ window.cycleOrderStatus=id=>{
  let o=orders.find(x=>x.id===id);if(!o)return;
  let i=ORDER_STATUSES.indexOf(o.status||'Confirmed');
  o.status=ORDER_STATUSES[(i+1)%ORDER_STATUSES.length];
- save();renderOrders();toast('Order marked as '+o.status);
+ if(o.status==='Delivered')o.deliveredAt=new Date().toISOString();
+ save();renderOrders();renderDash();toast('Order marked as '+o.status);
 };
 /* ---------- orders list ---------- */
 function orderCard(o){
  let paid=payments.filter(p=>p.orderId===o.id).reduce((a,p)=>a+p.amount,0);
  let st=o.status||'Confirmed';
  let nxt=ORDER_STATUSES[(ORDER_STATUSES.indexOf(st)+1)%ORDER_STATUSES.length];
- let stCls=st==='Delivered'?'ok':(st==='Pending'?'warn':'info');
+ let stCls=st==='Delivered'?'ok':(st==='Pending'?'warn':(st==='Returned'?'due':'info'));
  let meta=[roadName(oroad(o)),fmtDate(o.date)];
+ if(o.ordType==='primary')meta.unshift('Primary');
  if(o.no)meta.push('#'+o.no);if(o.address)meta.push(o.address);meta.push(o.items.length+' items');
  if(o.discount)meta.push('Disc '+(o.discPct?o.discPct+'% ':'')+money(o.discount));
  if(paid)meta.push('Paid '+money(paid));
  return `<div class="orderrow"><div class="itemtop"><b>${esc(o.shop)}</b><strong>${money(o.total)}</strong></div>
  <div class="sfa-meta"><span class="sfa-st ${stCls}">${esc(st)}</span> · ${meta.map(esc).join(' · ')}</div>
- <details><summary>View order items</summary>${o.items.map(i=>`<div class="muted">${esc(i.name)}${i.type!=='sale'?' ('+(i.type==='free'?'Free':'Return')+')':''} — ${i.qty} × ${money(i.price)} = ${money(i.total)}</div>`).join('')}${o.note?`<div class="muted">Note: ${esc(o.note)}</div>`:''}</details>
+ <details><summary>View order items</summary>${o.items.map(i=>`<div class="muted">${esc(i.name)}${i.type!=='sale'?' ('+(i.type==='free'?'Free':'Return'+(i.reason?' · '+esc(i.reason):''))+')':''} — ${i.qty} × ${money(i.price)} = ${money(i.total)}</div>`).join('')}${o.note?`<div class="muted">Note: ${esc(o.note)}</div>`:''}</details>
  <div class="actions bill-actions" style="margin-top:8px"><button class="secondary" onclick="cycleOrderStatus(${o.id})">→ ${nxt}</button><button class="secondary" onclick="editOrder(${o.id})">Edit</button><button class="secondary" onclick="shareBillImage(${o.id})">Bill</button><button class="secondary" onclick="shareBillText(${o.id})">WhatsApp</button><button class="danger" onclick="delOrder(${o.id})">Del</button></div></div>`;
 }
 function renderOrders(){
- let per=$('ordPeriod').value,d=$('filterDate').value,r=$('filterRoad').value,st=$('ordStatusFilter')?$('ordStatusFilter').value:'all',q=lc($('ordSearch').value);
+ let per=$('ordPeriod').value,d=$('filterDate').value,r=$('filterRoad').value,st=$('ordStatusFilter')?$('ordStatusFilter').value:'all',ot=$('ordTypeFilter')?$('ordTypeFilter').value:'all',q=lc($('ordSearch').value);
  $('filterDate').disabled=per==='all';
- let list=orders.filter(o=>inPeriod(o.date,per,d)&&(r==='all'||String(oroad(o))===r)&&(st==='all'||(o.status||'Confirmed')===st)&&(!q||lc(o.shop).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id);
+ let list=orders.filter(o=>inPeriod(o.date,per,d)&&(r==='all'||String(oroad(o))===r)&&(st==='all'||(o.status||'Confirmed')===st)&&(ot==='all'||(o.ordType||'secondary')===ot)&&(!q||lc(o.shop).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id);
+ if($('ordSummaryKpis')){
+  let pend=list.filter(o=>o.status==='Pending'||o.status==='Confirmed'||o.status==='Dispatched').length;
+  let deliv=list.filter(o=>o.status==='Delivered').reduce((a,o)=>a+o.total,0);
+  let ret=list.reduce((a,o)=>a+o.items.filter(x=>x.type==='return').reduce((t,x)=>t+(-x.total),0),0);
+  $('ordSummaryKpis').innerHTML=`<div class="sfa-kpi"><small>Pending / Dispatch</small><b>${pend}</b><em>Orders</em></div><div class="sfa-kpi"><small>Delivered</small><b>${money(deliv)}</b><em>Completed</em></div><div class="sfa-kpi"><small>Returns</small><b>${money(ret)}</b><em>Deductions</em></div>`;
+ }
  $('ordersCount').textContent=`${list.length} orders`;$('ordersSum').textContent=money(list.reduce((a,o)=>a+o.total,0));
  $('ordersList').innerHTML=list.length?list.map(orderCard).join(''):'<div class="empty">No orders</div>';
 }
@@ -447,7 +495,25 @@ window.shareBillImage=async id=>{
  }catch(e){shareBillText(id)}
 };
 /* ---------- shops ---------- */
-let shopGps=null;
+let shopGps=null,shopTab='list',shopNear=false;
+window.setShopTab=t=>{
+ shopTab=t;
+ document.querySelectorAll('#shopTabs button').forEach(b=>b.classList.toggle('on',b.dataset.st===t));
+ if($('shopListSec'))$('shopListSec').style.display=t==='list'?'':'none';
+ if($('shopAddSec'))$('shopAddSec').style.display=t==='add'?'':'none';
+ if($('shopRoadsSec'))$('shopRoadsSec').style.display=t==='roads'?'':'none';
+ if($('shopAssetsSec'))$('shopAssetsSec').style.display=t==='assets'?'':'none';
+ if(t==='assets'&&window.renderAssets)renderAssets();
+};
+async function toggleNearestShop(){
+ let btn=$('shopNearBtn');
+ if(shopNear){shopNear=false;if(btn)btn.classList.remove('on');renderShopList();return;}
+ if(btn){btn.disabled=true;btn.textContent='📍 GPS...';}
+ let pos=await getPos();
+ if(btn){btn.disabled=false;btn.textContent='📍 Nearby';}
+ if(!pos){toast('Enable GPS for nearby sorting');return;}
+ userPos=pos;shopNear=true;if(btn)btn.classList.add('on');renderShopList();
+}
 function showShopGpsInfo(){
  let el=$('sGpsInfo');if(!el)return;
  el.innerHTML=shopGps&&shopGps.lat!=null?`<a href="https://www.google.com/maps?q=${shopGps.lat},${shopGps.lng}" target="_blank" rel="noopener">📍 ${shopGps.lat}, ${shopGps.lng}</a> <button class="mini" type="button" onclick="clearShopGps()">✕</button>`:'No GPS saved';
@@ -462,19 +528,24 @@ async function captureShopGps(){
 }
 function resetShopForm(){
  editShopIdx=-1;shopGps=null;
- ['sName','sAddress','sPhone','sOpening'].forEach(id=>$(id).value='');
+ ['sName','sOwner','sSeq','sAssetId','sAddress','sPhone','sOpening'].forEach(id=>{if($(id))$(id).value='';});
+ if($('sCat'))$('sCat').value='Retail';
  if($('sType'))$('sType').value='';if($('sFreezer'))$('sFreezer').value='';
  showShopGpsInfo();
- $('saveShop').textContent='Save Shop';$('cancelEdit').style.display='none';$('shopFormTitle').textContent='Save Shop';
+ $('saveShop').textContent='Save Outlet';$('cancelEdit').style.display='none';$('shopFormTitle').textContent='Create New Outlet';
 }
 function saveShop(){
  let name=$('sName').value.trim();if(!name){alert('Enter the shop name');return}
- let s={name,address:$('sAddress').value.trim(),phone:$('sPhone').value.trim(),road:Number($('sRoad').value),opening:num($('sOpening').value)};
+ let s={name,owner:$('sOwner')?$('sOwner').value.trim():'',address:$('sAddress').value.trim(),phone:$('sPhone').value.trim(),road:Number($('sRoad').value),opening:num($('sOpening').value)};
+ if($('sCat')&&$('sCat').value)s.cat=$('sCat').value;
+ if($('sSeq')&&num($('sSeq').value)>0)s.seq=Math.round(num($('sSeq').value));
  if($('sType')&&$('sType').value)s.type=$('sType').value;
  if($('sFreezer')&&$('sFreezer').value)s.freezer=$('sFreezer').value;
+ if($('sAssetId')&&$('sAssetId').value.trim())s.assetId=$('sAssetId').value.trim();
  if(shopGps&&shopGps.lat!=null){s.lat=shopGps.lat;s.lng=shopGps.lng;}
  if(editShopIdx>=0){
   let old=shops[editShopIdx];
+  if(old.auditDate&&!s.auditDate)s.auditDate=old.auditDate;
   if(lc(old.name)!==lc(name)){
    if(shops.some((x,i)=>i!==editShopIdx&&lc(x.name)===lc(name))){alert('Another shop already has this name.');return}
    if(confirm(`Rename "${old.name}" to "${name}" in all orders and payments too?`)){orders.forEach(o=>{if(lc(o.shop)===lc(old.name))o.shop=name});payments.forEach(p=>{if(lc(p.shop)===lc(old.name))p.shop=name});}
@@ -488,13 +559,16 @@ function saveShop(){
    shops.push(s);
   }
  }
- save();resetShopForm();renderAll();toast('Shop saved.');
+ save();resetShopForm();setShopTab('list');renderAll();toast('Outlet saved.');
 }
 window.editShop=i=>{
- let s=shops[i];editShopIdx=i;$('sName').value=s.name;$('sAddress').value=s.address||'';$('sPhone').value=s.phone||'';$('sOpening').value=s.opening||'';$('sRoad').value=String(sroad(s));
+ let s=shops[i];editShopIdx=i;
+ setShopTab('add');
+ $('sName').value=s.name;if($('sOwner'))$('sOwner').value=s.owner||'';$('sAddress').value=s.address||'';$('sPhone').value=s.phone||'';$('sOpening').value=s.opening||'';$('sRoad').value=String(sroad(s));
+ if($('sCat'))$('sCat').value=s.cat||'Retail';if($('sSeq'))$('sSeq').value=s.seq||'';if($('sAssetId'))$('sAssetId').value=s.assetId||'';
  if($('sType'))$('sType').value=s.type||'';if($('sFreezer'))$('sFreezer').value=s.freezer||'';
  shopGps=s.lat!=null?{lat:s.lat,lng:s.lng}:null;showShopGpsInfo();
- $('saveShop').textContent='Update Shop';$('cancelEdit').style.display='';$('shopFormTitle').textContent='Edit Shop';$('shopFormTitle').scrollIntoView({behavior:'smooth'});
+ $('saveShop').textContent='Update Outlet';$('cancelEdit').style.display='';$('shopFormTitle').textContent='Edit Outlet';$('shopFormTitle').scrollIntoView({behavior:'smooth'});
 };
 window.delShop=i=>{
  let s=shops[i];if(!s)return;let bid=binAdd('shop',s,null,s.name);shops.splice(i,1);if(editShopIdx===i)resetShopForm();else if(editShopIdx>i)editShopIdx--;save();renderAll();
@@ -510,32 +584,56 @@ function bulkAdd(){
   else address=parts.slice(1).join(', ');
   let r=similarShop(name);
   if(r&&r.exact){let s=r.shop;s.road=road;if(address)s.address=address;if(phone)s.phone=phone;updated++;}
-  else{if(r)maybe.push(name+' ~ '+r.shop.name);shops.push({name,address,phone,road});added++;}
+  else{if(r)maybe.push(name+' ~ '+r.shop.name);shops.push({name,address,phone,road,cat:'Retail'});added++;}
  });
  save();$('bulkText').value='';
  alert(`${added} new shops added, ${updated} updated.`+(maybe.length?`\n\nPossible duplicates (please check):\n`+maybe.slice(0,8).join('\n'):''));renderAll();
 }
 function renderShopList(){
- let r=$('shopRoadFilter').value,q=lc($('shopSearch').value),bal=allBalances();
- let rows=shops.map((s,i)=>({s,i})).filter(x=>(r==='all'||String(sroad(x.s))===r)&&(!q||lc(x.s.name).includes(q)||lc(x.s.address).includes(q)));
- rows.sort((a,b)=>sroad(a.s)-sroad(b.s)||a.s.name.localeCompare(b.s.name));
+ let r=$('shopRoadFilter').value,cf=$('shopCatFilter')?$('shopCatFilter').value:'all',q=lc($('shopSearch').value),bal=allBalances();
+ let mon=today().slice(0,7),covSet=new Set(orders.filter(o=>(o.date||'').slice(0,7)===mon).map(o=>lc(o.shop)));
+ let covCnt=shops.filter(s=>covSet.has(lc(s.name))).length,covPct=shops.length?Math.round(covCnt/shops.length*100):0;
+ if($('shopCovBar'))$('shopCovBar').innerHTML=`<div class="sfa-cov-box"><div class="sfa-cov-top"><span>Monthly Outlet Coverage</span><b>${covCnt} / ${shops.length} (${covPct}%)</b></div><div class="prog"><i style="width:${covPct}%"></i></div></div>`;
+ let rows=shops.map((s,i)=>({s,i,dist:(userPos&&s.lat!=null)?geoDistMeters(userPos.lat,userPos.lng,s.lat,s.lng):null})).filter(x=>(r==='all'||String(sroad(x.s))===r)&&(cf==='all'||(x.s.cat||'Retail')===cf)&&(!q||lc(x.s.name).includes(q)||lc(x.s.address).includes(q)||lc(x.s.owner||'').includes(q)||lc(x.s.phone||'').includes(q)));
+ if(shopNear&&userPos)rows.sort((a,b)=>(a.dist==null?1e9:a.dist)-(b.dist==null?1e9:b.dist)||a.s.name.localeCompare(b.s.name));
+ else rows.sort((a,b)=>sroad(a.s)-sroad(b.s)||((a.s.seq||9999)-(b.s.seq||9999))||a.s.name.localeCompare(b.s.name));
  $('shopTotal').textContent=`(Total ${shops.length})`;
  let counts=roads.map((rd,i)=>`${esc(rd.name)}: ${shops.filter(s=>sroad(s)===i).length}`);let un=shops.filter(s=>sroad(s)<0).length;if(un)counts.push('No road set: '+un);
  $('roadCounts').innerHTML=counts.join(' · ');
- $('shopList').innerHTML=rows.length?rows.map(({s,i})=>{
+ $('shopList').innerHTML=rows.length?rows.map(({s,i,dist})=>{
   let b=bal[lc(s.name)]||0,m=[roadName(sroad(s))];
+  if(s.seq)m.push('#'+s.seq);
+  if(s.cat)m.push(s.cat);
   if(s.type)m.push(s.type);
-  if(s.freezer)m.push(s.freezer==='Company'?'❄️ Company Freezer':s.freezer==='Own'?'🧊 Own Freezer':s.freezer==='Service'?'⚠ Freezer Service':'No Freezer');
-  let sub=[];if(s.address)sub.push(esc(s.address));if(s.phone)sub.push(esc(s.phone));if(s.lat!=null)sub.push(mapLink(s));
-  return `<div class="orderrow"><div class="itemtop"><b>${esc(s.name)}</b>${b>0?`<span class="sfa-st due">Due ${money(b)}</span>`:''}</div><div class="sfa-meta">${m.map(esc).join(' · ')}</div><div class="sfa-meta">${sub.join(' · ')||'No address'}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="editShop(${i})">Edit</button><button class="danger" onclick="delShop(${i})">Delete</button></div></div>`;
+  if(s.freezer)m.push(s.freezer==='Company'?'❄️ Co. Freezer':s.freezer==='Own'?'🧊 Own Freezer':s.freezer==='Service'?'⚠ Freezer Service':'No Freezer');
+  let sub=[];if(s.owner)sub.push('Owner: '+esc(s.owner));if(s.address)sub.push(esc(s.address));if(s.phone)sub.push(esc(s.phone));
+  if(dist!=null)sub.push(`<span class="sfa-dist ${dist<=geoRadius()?'ok':'warn'}">${fmtDist(dist)} away</span>`);
+  if(s.lat!=null)sub.push(mapLink(s));
+  let cov=covSet.has(lc(s.name));
+  return `<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button>${b>0?`<span class="sfa-st due">Due ${money(b)}</span>`:(cov?'<span class="sfa-st ok">✔ Ordered</span>':'')}</div><div class="sfa-meta">${m.map(esc).join(' · ')}</div><div class="sfa-meta">${sub.join(' · ')||'No address'}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="openOutlet360(${i})">Details</button><button class="secondary" onclick="editShop(${i})">Edit</button><button class="danger" onclick="delShop(${i})">Delete</button></div></div>`;
  }).join(''):'<div class="empty">No shops</div>';
 }
 function renderRoadSettings(){
  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#roadSettings'))return;
- $('roadSettings').innerHTML=roads.map((r,i)=>`<div class="roadbox"><input value="${esc(r.name)}" onchange="setRoad(${i},'name',this.value)"><div class="days">${DAYS.map((d,k)=>{let on=r.days.includes(String(k));return `<label class="daychip ${on?'on':''}"><input type="checkbox" ${on?'checked':''} onchange="toggleDay(${i},${k},this.checked)">${DAYS_S[k]}</label>`}).join('')}</div></div>`).join('');
+ $('roadSettings').innerHTML=roads.map((r,i)=>{
+  let cnt=shops.filter(s=>sroad(s)===i).length;
+  return `<div class="roadbox"><div class="grid"><div><input value="${esc(r.name)}" placeholder="Route name" onchange="setRoad(${i},'name',this.value)"></div><div><input value="${esc(r.sr||'')}" placeholder="Assigned SR" onchange="setRoad(${i},'sr',this.value)"></div></div><div class="sfa-meta" style="margin-top:5px">${cnt} outlets assigned${roads.length>1?` · <button type="button" class="danger" style="padding:3px 8px;font-size:11px" onclick="delRoad(${i})">Delete Route</button>`:''}</div><div class="days">${DAYS.map((d,k)=>{let on=r.days.includes(String(k));return `<label class="daychip ${on?'on':''}"><input type="checkbox" ${on?'checked':''} onchange="toggleDay(${i},${k},this.checked)">${DAYS_S[k]}</label>`}).join('')}</div></div>`;
+ }).join('');
 }
+window.addRoad=()=>{
+ roads.push({name:'Road '+(roads.length+1),days:[],sr:profile.name||''});
+ save();renderAll();toast('New sales route added');
+};
+window.delRoad=i=>{
+ if(roads.length<=1){toast('Keep at least 1 route');return;}
+ if(!confirm(`Delete route "${roads[i].name}"? Outlets on this route will be unassigned.`))return;
+ roads.splice(i,1);
+ shops.forEach(s=>{if(sroad(s)===i)s.road=-1;else if(sroad(s)>i)s.road--;});
+ orders.forEach(o=>{if(oroad(o)===i)o.road=-1;else if(oroad(o)>i)o.road--;});
+ save();renderAll();toast('Route deleted');
+};
 window.toggleDay=(i,k,on)=>{let d=String(k),a=roads[i].days.filter(x=>x!==d);if(on)a.push(d);roads[i].days=a;save();document.activeElement&&document.activeElement.blur();renderAll();};
-window.setRoad=(i,k,v)=>{if(k==='name')v=v.trim()||('Road '+(i+1));roads[i][k]=v;save();document.activeElement&&document.activeElement.blur();renderAll();};
+window.setRoad=(i,k,v)=>{if(k==='name')v=v.trim()||('Road '+(i+1));else v=v.trim();roads[i][k]=v;save();document.activeElement&&document.activeElement.blur();renderAll();};
 /* ---------- products ---------- */
 function catOpts(all){return (all?'<option value="all">All categories</option>':'')+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
 function resetProdForm(){editProdIdx=-1;$('pdName').value=$('pdTrade').value=$('pdMrp').value='';$('saveProd').textContent='Save Product';$('cancelProd').style.display='none';$('prodFormTitle').textContent='Add Product';}
@@ -544,7 +642,8 @@ function saveProd(){
  if(!name){alert('Enter the product name.');return}if(!(trade>0)){alert('Enter a valid Trade Price.');return}
  if(editProdIdx>=0){
   let dup=products.findIndex((p,i)=>i!==editProdIdx&&lc(p.name)===lc(name));if(dup>=0){alert('Another product already has this name.');return}
-  products[editProdIdx]={name,trade,mrp,cat};
+  let old=products[editProdIdx]||{};
+  products[editProdIdx]=Object.assign({},old,{name,trade,mrp,cat});
  }else{
   if(products.some(p=>lc(p.name)===lc(name))){alert('This product already exists. Use Edit to change its price.');return}
   products.push({name,trade,mrp,cat});
@@ -575,7 +674,7 @@ function renderProducts(){
  let rows=products.map((p,i)=>({p,i})).filter(x=>(cat==='all'||x.p.cat===cat)&&(!q||lc(x.p.name).includes(q)));
  rows.sort((a,b)=>String(a.p.cat).localeCompare(String(b.p.cat))||a.p.name.localeCompare(b.p.name));
  $('prodTotal').textContent=`(${products.length})`;
- $('productList').innerHTML=rows.length?rows.map(({p,i})=>`<div class="orderrow"><div class="pl"><b>${esc(p.name)}</b><span class="chip">${esc(CATS[p.cat]||'Other')}</span></div><div class="muted">Trade ${money(p.trade)} · MRP ${money(p.mrp)}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="editProd(${i})">Edit</button><button class="danger" onclick="delProd(${i})">Delete</button></div></div>`).join(''):'<div class="empty">No products</div>';
+ $('productList').innerHTML=rows.length?rows.map(({p,i})=>`<div class="orderrow"><div class="pl"><button type="button" class="sfa-link-name" onclick="openProduct360(${i})">${esc(p.name)}</button><span class="sfa-st ${p.hidden?'due':(p.oos?'warn':'ok')}">${p.hidden?'Hidden':(p.oos?'Out of Stock':'Active')}</span></div><div class="sfa-meta">${esc(CATS[p.cat]||'Other')} · Trade ${money(p.trade)} · MRP ${money(p.mrp)}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="openProduct360(${i})">Details</button><button class="secondary" onclick="editProd(${i})">Edit</button><button class="danger" onclick="delProd(${i})">Delete</button></div></div>`).join(''):'<div class="empty">No products</div>';
 }
 /* ---------- route checklist (Sokrio PJP + Geofence) ---------- */
 const vkey=(d,name)=>d+'|'+lc(name);
@@ -616,13 +715,31 @@ async function toggleNearestRoute(){
  userPos=pos;routeNear=true;if(btn)btn.classList.add('on');renderRoute();
  toast('Sorted by nearest outlets');
 }
+async function autoSequenceRoute(){
+ let r=Number($('routeRoad').value),pos=await getPos()||userPos;
+ let list=shops.filter(s=>sroad(s)===r);
+ if(!list.length){toast('No outlets on this route');return;}
+ if(pos){
+  userPos=pos;
+  let cur={lat:pos.lat,lng:pos.lng},rem=list.slice(),seq=1;
+  while(rem.length){
+   rem.sort((a,b)=>((a.lat!=null?geoDistMeters(cur.lat,cur.lng,a.lat,a.lng):1e9)-(b.lat!=null?geoDistMeters(cur.lat,cur.lng,b.lat,b.lng):1e9))||a.name.localeCompare(b.name));
+   let nxt=rem.shift();nxt.seq=seq++;
+   if(nxt.lat!=null)cur={lat:nxt.lat,lng:nxt.lng};
+  }
+ }else{
+  list.sort((a,b)=>a.name.localeCompare(b.name)).forEach((s,idx)=>s.seq=idx+1);
+ }
+ save();renderRoute();toast('Outlet visit sequence optimized ✔');
+}
 function renderRoute(){
- let d=$('routeDate').value,r=Number($('routeRoad').value);
+ let d=$('routeDate').value,r=Number($('routeRoad').value),rad=geoRadius();
+ if($('routeGeoBadge'))$('routeGeoBadge').textContent='Radius '+rad+'m';
  renderPjpStrip(d);
  let list=shops.map((s,i)=>({s,i,dist:(userPos&&s.lat!=null)?geoDistMeters(userPos.lat,userPos.lng,s.lat,s.lng):null}));
  list=list.filter(x=>sroad(x.s)===r);
  if(routeNear&&userPos)list.sort((a,b)=>(a.dist==null?1e9:a.dist)-(b.dist==null?1e9:b.dist)||a.s.name.localeCompare(b.s.name));
- else list.sort((a,b)=>a.s.name.localeCompare(b.s.name));
+ else list.sort((a,b)=>((a.s.seq||9999)-(b.s.seq||9999))||a.s.name.localeCompare(b.s.name));
  let cnt={ok:0,closed:0,no:0,pend:0},roadSales=0;
  let rows=list.map(({s,i,dist})=>{
   let os=orders.filter(o=>o.date===d&&lc(o.shop)===lc(s.name)),vo=visitObj(visits[vkey(d,s.name)]),vs=vo?vo.s:'';
@@ -631,43 +748,50 @@ function renderRoute(){
   let ordSum=os.reduce((a,o)=>a+o.total,0);roadSales+=ordSum;
   return{s,i,os,vo,vs,st,ordSum,dist};
  });
- let done=cnt.ok+cnt.closed+cnt.no,tot=list.length,strike=tot?Math.round(cnt.ok/tot*100):0;
- if($('routeKpis'))$('routeKpis').innerHTML=`<div class="sfa-kpi"><small>Strike Rate</small><b>${strike}%</b><em>${cnt.ok}/${tot} ordered</em></div><div class="sfa-kpi"><small>Visited</small><b>${done}/${tot}</b><em>${cnt.pend} pending</em></div><div class="sfa-kpi"><small>Road Sales</small><b>${money(roadSales)}</b><em>${cnt.no} no-order</em></div>`;
+ let done=cnt.ok+cnt.closed+cnt.no,tot=list.length,strike=tot?Math.round(cnt.ok/tot*100):0,vt=visitTarget();
+ if($('routeKpis'))$('routeKpis').innerHTML=`<div class="sfa-kpi"><small>Strike Rate</small><b>${strike}%</b><em>${cnt.ok}/${tot} ordered</em></div><div class="sfa-kpi"><small>Visited / Tgt</small><b>${done}/${vt}</b><em>${cnt.pend} missed/pend</em></div><div class="sfa-kpi"><small>Road Sales</small><b>${money(roadSales)}</b><em>${cnt.no} no-order</em></div>`;
  if($('routeFilter')){
-  let fl=[['all','All ('+tot+')'],['pend','Pending ('+cnt.pend+')'],['ok','Ordered ('+cnt.ok+')'],['miss','No/Closed ('+(cnt.no+cnt.closed)+')']];
+  let fl=[['all','All ('+tot+')'],['pend','Pending ('+cnt.pend+')'],['ok','Ordered ('+cnt.ok+')'],['miss','Missed / No ('+(cnt.no+cnt.closed)+')']];
   $('routeFilter').innerHTML=fl.map(([k,l])=>`<button type="button" class="${routeFilter===k?'on':''}" onclick="setRouteFilter('${k}')">${l}</button>`).join('');
  }
  let shown=rows.filter(x=>{
   if(routeFilter==='pend')return x.st==='pend';
   if(routeFilter==='ok')return x.st==='ok';
-  if(routeFilter==='miss')return x.st==='no'||x.st==='closed';
+  if(routeFilter==='miss')return x.st==='no'||x.st==='closed'||x.st==='pend';
   return true;
  });
  let html=shown.map(({s,i,vo,st,ordSum,dist})=>{
-  let stLabel=st==='ok'?`<span class="sfa-st ok">Ordered ${money(ordSum)}</span>`:st==='closed'?'<span class="sfa-st due">Shop closed</span>':st==='no'?`<span class="sfa-st warn">No order${vo&&vo.r?' · '+esc(vo.r.split(' (')[0]):''}</span>`:(vo&&vo.s==='in'?`<span class="sfa-st ok">Checked in ${tm(vo.t)}</span>`:'<span class="sfa-st gray">Pending</span>');
+  let activeIn=vo&&vo.s==='in'&&!vo.out;
+  let elapsed=activeIn&&vo.t?Math.max(0,Math.round((Date.now()-new Date(vo.t).getTime())/60000)):null;
+  let stLabel=st==='ok'?`<span class="sfa-st ok">Ordered ${money(ordSum)}</span>`:st==='closed'?'<span class="sfa-st due">Shop closed</span>':st==='no'?`<span class="sfa-st warn">No order${vo&&vo.r?' · '+esc(vo.r.split(' (')[0]):''}</span>`:(activeIn?`<span class="sfa-st ok">⏱ In ${elapsed}m</span>`:(vo&&vo.out?`<span class="sfa-st info">✔ Visited (${vo.durMin||0}m)</span>`:'<span class="sfa-st gray">Pending</span>'));
   let last=!ordSum?lastOrderOf(s.name):null;
   let meta=[];
+  if(s.seq)meta.push('Seq #'+s.seq);
+  if(s.owner)meta.push(esc(s.owner));
   if(s.address)meta.push(esc(s.address));
   if(s.type)meta.push(esc(s.type));
   if(s.freezer)meta.push(s.freezer==='Company'?'❄️ Co. Freezer':s.freezer==='Own'?'🧊 Own Freezer':s.freezer==='Service'?'⚠ Freezer Service':'No Freezer');
-  if(dist!=null)meta.push(`<span class="sfa-dist ${dist<=100?'ok':'warn'}">${fmtDist(dist)} away</span>`);
-  if(vo&&vo.dist!=null)meta.push(`<span class="sfa-dist ${vo.dist<=100?'ok':'warn'}">${vo.dist<=100?'✔ In range':'⚠ '+fmtDist(vo.dist)}</span>`);
-  if(vo&&vo.t)meta.push('✔ '+tm(vo.t));
+  if(dist!=null)meta.push(`<span class="sfa-dist ${dist<=rad?'ok':'warn'}">${fmtDist(dist)} away</span>`);
+  if(vo&&vo.dist!=null)meta.push(`<span class="sfa-dist ${vo.dist<=rad?'ok':'warn'}">${vo.dist<=rad?'✔ In range':'⚠ '+fmtDist(vo.dist)}</span>`);
+  if(vo&&vo.t)meta.push('In '+tm(vo.t)+(vo.out?' → Out '+tm(vo.out):''));
   if(s.lat!=null)meta.push(mapLink(s));
-  return `<div class="orderrow"><div class="itemtop"><b>${esc(s.name)}</b>${stLabel}</div><div class="sfa-meta">${meta.join(' · ')||'No address'}</div>${vo&&vo.note?`<div class="sfa-meta">Note: ${esc(vo.note)}</div>`:''}<div class="srow"><button class="mini ${st==='ok'?'on-ok':''}" onclick="takeOrder(${i})">${st==='ok'?'+ Another':'Take order'}</button>${last?`<button class="mini" onclick="routeQuickRepeat(${i})">↻ Repeat</button>`:''}<button class="mini" onclick="openAuditModal(${i})">🧊 Audit</button>${st==='ok'?'':`<button class="mini ${vo&&vo.s==='in'?'on-ok':''}" onclick="routeCheckIn(${i})">📍 In</button><button class="mini ${st==='closed'?'on-closed':''}" onclick="setVisit(${i},'closed')">Closed</button><button class="mini ${st==='no'?'on-no':''}" onclick="openNoOrderModal(${i})">No order</button>${vo?`<button class="mini" onclick="setVisit(${i},'')">Clear</button>`:''}`}</div></div>`;
+  let inOutBtn=activeIn?`<button class="mini on-ok" onclick="routeCheckOut(${i})">🏁 Out</button>`:`<button class="mini ${vo&&vo.out?'on-ok':''}" onclick="routeCheckIn(${i})">📍 In</button>`;
+  return `<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button>${stLabel}</div><div class="sfa-meta">${meta.join(' · ')||'No address'}</div>${vo&&vo.note?`<div class="sfa-meta">Note: ${esc(vo.note)}</div>`:''}<div class="srow"><button class="mini ${st==='ok'?'on-ok':''}" onclick="takeOrder(${i})">${st==='ok'?'+ Another':'Take order'}</button>${last?`<button class="mini" onclick="routeQuickRepeat(${i})">↻ Repeat</button>`:''}<button class="mini" onclick="openVisitSheet(${i})">🧊 Audit</button>${st==='ok'?'':`${inOutBtn}<button class="mini ${st==='closed'?'on-closed':''}" onclick="setVisit(${i},'closed')">Closed</button><button class="mini ${st==='no'?'on-no':''}" onclick="openNoOrderModal(${i})">No order</button>${vo?`<button class="mini" onclick="setVisit(${i},'')">Clear</button>`:''}`}</div></div>`;
  }).join('');
  $('routeList').innerHTML=shown.length?html:`<div class="empty">${list.length?'No shops in this filter':'No shops on this road yet'}</div>`;
  $('routeSummary').innerHTML=`<b>${done}/${tot}</b> visited · Ordered ${cnt.ok} · Closed ${cnt.closed} · No order ${cnt.no} · Pending ${cnt.pend}`;
  $('routeBar').style.width=(tot?Math.round(done/tot*100):0)+'%';
 }
 window.setRouteFilter=f=>{routeFilter=f;renderRoute();};
-window.setVisit=(i,st,reason,note,pos,dist)=>{
- let s=shops[i],k=vkey($('routeDate').value,s.name);
+window.setVisit=(i,st,reason,note,pos,dist,extra)=>{
+ let s=shops[i],k=vkey($('routeDate').value,s.name),prev=visitObj(visits[k])||{};
  if(!st){delete visits[k];}
  else{
-  let o={s:st,t:new Date().toISOString()};
+  let o=Object.assign({},prev,{s:st,t:prev.t||new Date().toISOString()});
+  if(st==='in'){o.t=new Date().toISOString();delete o.out;delete o.durMin;}
   if(reason)o.r=reason;if(note)o.note=note;if(pos&&pos.lat!=null){o.lat=pos.lat;o.lng=pos.lng;}
   if(dist!=null)o.dist=dist;
+  if(extra)Object.assign(o,extra);
   visits[k]=o;
  }
  save();renderRoute();renderHome();
@@ -675,7 +799,7 @@ window.setVisit=(i,st,reason,note,pos,dist)=>{
 window.routeCheckIn=async i=>{
  let s=shops[i];if(!s)return;
  toast('Checking in at '+s.name+'...');
- let pos=await getPos();
+ let pos=await getPos(),rad=geoRadius();
  let dist=null;
  if(pos){
   userPos=pos;
@@ -683,23 +807,19 @@ window.routeCheckIn=async i=>{
   else{s.lat=pos.lat;s.lng=pos.lng;dist=0;}
  }
  setVisit(i,'in','','',pos,dist);
- if(dist!=null)toast(dist<=100?`Checked in ✔ (${dist}m from outlet)`:`Checked in ⚠ (${fmtDist(dist)} from outlet pin)`);
- else toast('Checked in at '+s.name+' (time saved)');
+ if(dist!=null)toast(dist<=rad?`Checked in ✔ (${dist}m · timer started)`:`Checked in ⚠ (${fmtDist(dist)} > ${rad}m radius)`);
+ else toast('Checked in at '+s.name+' (timer started)');
 };
-window.openAuditModal=i=>{
+window.routeCheckOut=i=>{
  let s=shops[i];if(!s)return;
- showModal(`<h3>🧊 Outlet &amp; Freezer Audit</h3><p class="muted"><b>${esc(s.name)}</b></p>
- <label>Freezer Asset Condition</label>
- <select id="audFrz"><option value="">Not Set</option><option value="Company">Company Freezer (OK)</option><option value="Own">Own Freezer</option><option value="Service">⚠ Needs Freezer Service</option><option value="None">No Freezer</option></select>
- <label>Outlet Type</label>
- <select id="audType"><option value="">General / Grocery</option><option value="Super Shop">Super Shop</option><option value="Hotel / Restaurant">Hotel / Restaurant</option><option value="Bakery / Fast Food">Bakery / Fast Food</option><option value="Departmental">Departmental</option></select>
- <div class="actions"><button class="primary" id="audSave" style="flex:1">Save Audit</button><button class="secondary" data-x>Cancel</button></div>`);
- $('audFrz').value=s.freezer||'';$('audType').value=s.type||'';
- $('audSave').onclick=()=>{
-  s.freezer=$('audFrz').value;s.type=$('audType').value;
-  save();let m=$('mdl');if(m)m.classList.remove('show');renderAll();toast('Outlet audit updated');
- };
+ let k=vkey($('routeDate').value,s.name),vo=visitObj(visits[k]);
+ if(!vo){toast('Not checked in yet');return;}
+ let outIso=new Date().toISOString();
+ let durMin=vo.t?Math.max(1,Math.round((Date.now()-new Date(vo.t).getTime())/60000)):0;
+ setVisit(i,'out',vo.r||'',vo.note||'',null,vo.dist,{out:outIso,durMin});
+ toast(`Checked out of ${s.name} (${durMin} min)`);
 };
+window.openAuditModal=i=>{if(window.openVisitSheet)openVisitSheet(i);};
 window.openNoOrderModal=i=>{
  let s=shops[i];if(!s)return;
  let cur=visitObj(visits[vkey($('routeDate').value,s.name)]),sel=(cur&&cur.r)||NO_ORDER_REASONS[0];
@@ -731,21 +851,54 @@ window.routeQuickRepeat=i=>{
 const tm=iso=>iso?new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'--:--';
 function getPos(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:0});});}
 function mapLink(x){return x&&x.lat!=null?`<a href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener">📍 Map</a>`:'<span class="muted">No location</span>';}
+let attTab='duty',pendingSelfie='';
+window.setAttTab=t=>{
+ attTab=t;
+ document.querySelectorAll('#attTabs button').forEach(b=>b.classList.toggle('on',b.dataset.at===t));
+ if($('attDutySec'))$('attDutySec').style.display=t==='duty'?'':'none';
+ if($('attTadaSec'))$('attTadaSec').style.display=t==='tada'?'':'none';
+ if($('attHistSec'))$('attHistSec').style.display=t==='hist'?'':'none';
+ if(t==='hist'&&window.renderAttMonthReport)renderAttMonthReport();
+};
+window.openTaDa=()=>{showPage('att');setAttTab('tada');};
+function handleSelfieFile(e){
+ let f=e.target.files&&e.target.files[0];if(!f)return;
+ let rd=new FileReader();
+ rd.onload=()=>{
+  let im=new Image();
+  im.onload=()=>{
+   let c=document.createElement('canvas'),mw=200,sc=Math.min(1,mw/Math.max(im.width,im.height));
+   c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
+   c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   pendingSelfie=c.toDataURL('image/jpeg',0.65);
+   if($('attSelfieInfo'))$('attSelfieInfo').innerHTML=`<img class="sfa-selfie-thumb" src="${pendingSelfie}" alt=""> Selfie ready`;
+  };
+  im.src=rd.result;
+ };
+ rd.readAsDataURL(f);e.target.value='';
+}
 function dayTaTotal(d){return ta.filter(x=>x.date===d).reduce((a,x)=>a+num(x.amt),0);}
 function addTa(){
- let amt=num($('taAmt').value),type=$('taType').value,note=$('taNote').value.trim();
+ let amt=num($('taAmt').value),type=$('taType').value,km=num($('taKm')?$('taKm').value:0),status=$('taStatus')?$('taStatus').value:'Claimed',note=$('taNote').value.trim();
  if(!(amt>0)){toast('Enter valid expense amount');return;}
- ta.unshift({id:Date.now(),date:today(),type,amt,note});
- save();$('taAmt').value='';$('taNote').value='';renderTa();toast('Expense saved: '+money(amt));
+ ta.unshift({id:Date.now(),date:today(),type,amt,km,status,note});
+ save();$('taAmt').value='';if($('taKm'))$('taKm').value='';$('taNote').value='';renderTa();toast('TA/DA bill saved: '+money(amt));
 }
 window.delTa=id=>{ta=ta.filter(x=>x.id!==id);save();renderTa();toast('Expense deleted');};
+window.toggleTaStatus=id=>{let x=ta.find(t=>t.id===id);if(!x)return;x.status=x.status==='Approved'?'Claimed':'Approved';save();renderTa();};
+function shareTaReport(){
+ let mon=today().slice(0,7),list=ta.filter(x=>(x.date||'').slice(0,7)===mon);
+ let tot=list.reduce((a,x)=>a+num(x.amt),0),km=list.reduce((a,x)=>a+num(x.km),0);
+ let txt=`*TA / DA Expense Report (${mon})*\nSR: ${profile.name||'Sales Rep'}\nTotal Claim: *${money(tot)}* (${km} km)\n\n`+list.slice(0,25).map(x=>`• ${fmtDate(x.date)} | ${x.type}: ${money(x.amt)}${x.km?' ('+x.km+'km)':''}${x.note?' - '+x.note:''} [${x.status||'Claimed'}]`).join('\n');
+ window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
 function renderTa(){
  let el=$('taList');if(!el)return;
  let t=today(),mon=t.slice(0,7);
- let mtot=ta.filter(x=>(x.date||'').slice(0,7)===mon).reduce((a,x)=>a+num(x.amt),0);
+ let list=ta.filter(x=>(x.date||'').slice(0,7)===mon);
+ let mtot=list.reduce((a,x)=>a+num(x.amt),0);
  if($('taMonthTot'))$('taMonthTot').textContent='Month: '+money(mtot);
- let list=ta.filter(x=>(x.date||'').slice(0,7)===mon).slice(0,20);
- el.innerHTML=list.length?list.map(x=>`<div class="sfa-ta-row"><div><b>${esc(x.type)}</b><div class="sfa-meta">${fmtDate(x.date)}${x.note?' · '+esc(x.note):''}</div></div><div style="display:flex;align-items:center;gap:8px"><b>${money(x.amt)}</b><button type="button" class="danger" onclick="delTa(${x.id})">✕</button></div></div>`).join(''):'<div class="empty" style="padding:10px">No TA/DA expenses this month</div>';
+ el.innerHTML=list.length?list.slice(0,25).map(x=>`<div class="sfa-ta-row"><div><b>${esc(x.type)}</b> · <span class="sfa-st ${x.status==='Approved'?'ok':'info'}" onclick="toggleTaStatus(${x.id})">${esc(x.status||'Claimed')}</span><div class="sfa-meta">${fmtDate(x.date)}${x.km?' · '+x.km+' km':''}${x.note?' · '+esc(x.note):''}</div></div><div style="display:flex;align-items:center;gap:8px"><b>${money(x.amt)}</b><button type="button" class="danger" onclick="delTa(${x.id})">✕</button></div></div>`).join(''):'<div class="empty" style="padding:10px">No TA/DA expenses this month</div>';
 }
 function daySummary(d){
  let os=orders.filter(o=>o.date===d),sales=os.reduce((a,o)=>a+o.total,0),lines=os.reduce((a,o)=>a+o.items.filter(i=>i.type!=='free').length,0);
@@ -753,7 +906,7 @@ function daySummary(d){
  let sched=shops.filter(s=>schedRoads.includes(sroad(s))).length;
  let prod=new Set(os.map(o=>lc(o.shop))).size;
  let no=0,closed=0,checked=0,reasons={};
- Object.keys(visits).forEach(k=>{if(!k.startsWith(d+'|'))return;let vo=visitObj(visits[k]);if(!vo)return;if(vo.s==='no'){no++;let rk=vo.r||'Other';reasons[rk]=(reasons[rk]||0)+1}else if(vo.s==='closed')closed++;else if(vo.s==='in')checked++;});
+ Object.keys(visits).forEach(k=>{if(!k.startsWith(d+'|'))return;let vo=visitObj(visits[k]);if(!vo)return;if(vo.s==='no'){no++;let rk=vo.r||'Other';reasons[rk]=(reasons[rk]||0)+1}else if(vo.s==='closed')closed++;else if(vo.s==='in'||vo.s==='out')checked++;});
  let visited=new Set([...os.map(o=>lc(o.shop)),...Object.keys(visits).filter(k=>k.startsWith(d+'|')).map(k=>k.slice(d.length+1))]).size;
  let frozen=0,ice=0,ret=0,disc=0;
  os.forEach(o=>{disc+=o.discount;o.items.forEach(i=>{if(i.type==='return')ret+=-i.total;else if(i.type==='sale'){let p=products.find(x=>lc(x.name)===lc(i.name));if(p&&p.cat==='ice')ice+=i.total;else frozen+=i.total;}})});
@@ -763,21 +916,36 @@ function workHours(a){if(!a||!a.in||!a.out)return '';let m=Math.max(0,Math.round
 async function markAtt(kind){
  let d=today(),a=att[d]||{};
  if(kind==='in'&&a.in){toast('Day already started at '+tm(a.in.t));return}
- if(kind==='out'&&!a.in){alert('Please press Start Day first.');return}
- if(kind==='out'&&a.out&&!confirm('Closing is already recorded. Update it now?'))return;
+ if(kind==='out'&&!a.in){alert('Please press Day In first.');return}
+ if(kind==='out'&&a.out&&!confirm('Day Out is already recorded. Update it now?'))return;
  let btn=$(kind==='in'?'attStart':'attClose'),old=btn?btn.textContent:'';
  if(btn){btn.disabled=true;btn.textContent='Getting location...';}
  let pos=await getPos();
  if(btn){btn.disabled=false;btn.textContent=old;}
- if(!pos&&!confirm('Location not available. Turn on GPS and allow location for this app.\n\nOK = save with time only\nCancel = try again'))return;
- a[kind]=Object.assign({t:new Date().toISOString()},pos||{});att[d]=a;save();renderAtt();renderHome();
- toast(kind==='in'?'Day started at '+tm(a[kind].t):'Day closed at '+tm(a[kind].t));
+ if(!pos&&!confirm('Location not available. Turn on GPS and allow location.\n\nOK = save with time only\nCancel = try again'))return;
+ let rec=Object.assign({t:new Date().toISOString()},pos||{});
+ if(pendingSelfie){rec.photo=pendingSelfie;pendingSelfie='';if($('attSelfieInfo'))$('attSelfieInfo').textContent='No photo attached';}
+ if(pos&&profile.hubLat!=null)rec.hubDist=geoDistMeters(pos.lat,pos.lng,profile.hubLat,profile.hubLng);
+ a[kind]=rec;delete a.skip;att[d]=a;save();renderAtt();renderHome();
+ toast(kind==='in'?'Day started at '+tm(rec.t):'Day closed at '+tm(rec.t));
 }
+window.skipDayIn=()=>{
+ if(profile.skipDayAllowed===false){toast('Skip Day In is disabled in Profile');return;}
+ let d=today();if(att[d]&&att[d].in){toast('Day already started');return;}
+ showModal(`<h3>Skip Day In (Exception)</h3><p class="muted">Select permitted reason to proceed without morning Day In:</p>
+ <select id="skReas"><option>Emergency Field Visit</option><option>GPS / Network Issue</option><option>Supervisor Approved</option><option>Half Day Duty</option></select>
+ <div class="actions"><button class="primary" id="skSave" style="flex:1">Confirm Skip</button><button class="secondary" data-x>Cancel</button></div>`);
+ $('skSave').onclick=()=>{
+  att[d]={in:{t:new Date().toISOString()},skip:true,reason:$('skReas').value};
+  save();let m=$('mdl');if(m)m.classList.remove('show');
+  renderAtt();renderHome();toast('Day In skipped ('+$('skReas').value+')');
+ };
+};
 function attText(d){
  let a=att[d]||{},s=daySummary(d),co=profile.company||'Kazi Farms Kitchen';
  let rd=roads[todayRoad()],rn=rd?rd.name:'';
  let L=[`*${co} — Daily EOD Report*`,`Date: ${fmtDate(d)}${rn?' · '+rn:''}`,profile.name?`SR: ${profile.name}${profile.role?' ('+profile.role+')':''}`:'',''];
- L.push(`🕘 Duty: ${tm(a.in&&a.in.t)} → ${tm(a.out&&a.out.t)}${workHours(a)?' ('+workHours(a)+')':''}`);
+ L.push(`🕘 Duty: ${a.skip?'SKIPPED ('+a.reason+')':(tm(a.in&&a.in.t)+' → '+tm(a.out&&a.out.t)+(workHours(a)?' ('+workHours(a)+')':''))}`);
  if(a.in&&a.in.lat!=null)L.push(`📍 Start GPS: https://www.google.com/maps?q=${a.in.lat},${a.in.lng}`);
  if(a.out&&a.out.lat!=null)L.push(`📍 Close GPS: https://www.google.com/maps?q=${a.out.lat},${a.out.lng}`);
  L.push('','*Outlet Coverage*');
@@ -806,20 +974,24 @@ function showEodModal(d){
 }
 function renderAtt(){
  let d=today(),a=att[d]||{},s=daySummary(d);
- $('attStatus').innerHTML=`<div class="row2"><span>Start Day</span><b>${a.in?tm(a.in.t):'Not started'}</b></div>${a.in?`<div class="muted">${mapLink(a.in)}</div>`:''}<div class="row2"><span>Close Day</span><b>${a.out?tm(a.out.t):'Not closed'}</b></div>${a.out?`<div class="muted">${mapLink(a.out)}</div>`:''}${workHours(a)?`<div class="row2"><span>Working time</span><b>${workHours(a)}</b></div>`:''}`;
- $('attStart').style.display=a.in?'none':'';$('attClose').textContent=a.out?'Update Close Day':'Close Day';$('attClose').style.display=a.in?'':'none';
- $('attSummary').innerHTML=`<div class="row2"><span>Orders today</span><b>${s.orders}</b></div><div class="row2"><span>Outlets (Ordered / Visited)</span><b>${s.shops} / ${s.visited}</b></div><div class="row2"><span>Strike Rate / Drop Size</span><b>${s.strike}% · ${money(s.drop)}</b></div><div class="row2"><span>Sales</span><b>${money(s.sales)}</b></div><div class="row2"><span>Collected</span><b>${money(s.collected)}</b></div>`;
+ let hubIn=a.in&&a.in.hubDist!=null?` (${fmtDist(a.in.hubDist)} from Hub)`:'';
+ $('attStatus').innerHTML=`<div class="row2"><span>Day In</span><b>${a.skip?'Skipped ('+esc(a.reason)+')':(a.in?tm(a.in.t)+hubIn:'Not started')}</b></div>${a.in&&a.in.photo?`<div style="margin:4px 0"><img class="sfa-selfie-thumb" src="${a.in.photo}" alt=""></div>`:''}${a.in&&a.in.lat!=null?`<div class="muted">${mapLink(a.in)}</div>`:''}<div class="row2"><span>Day Out</span><b>${a.out?tm(a.out.t):'Not closed'}</b></div>${a.out&&a.out.lat!=null?`<div class="muted">${mapLink(a.out)}</div>`:''}${workHours(a)?`<div class="row2"><span>Working time</span><b>${workHours(a)}</b></div>`:''}`;
+ $('attStart').style.display=a.in?'none':'';
+ if($('attSkip'))$('attSkip').style.display=(!a.in&&profile.skipDayAllowed!==false)?'':'none';
+ $('attClose').textContent=a.out?'Update Day Out':'🏁 Day Out';$('attClose').style.display=(a.in&&!a.skip)?'':'none';
+ $('attSummary').innerHTML=`<div class="row2"><span>Orders today</span><b>${s.orders}</b></div><div class="row2"><span>Outlets (Ordered / Visited)</span><b>${s.shops} / ${s.visited}</b></div><div class="row2"><span>Strike Rate / Drop Size</span><b>${s.strike}% · ${money(s.drop)}</b></div><div class="row2"><span>Sales</span><b>${money(s.sales)}</b></div><div class="row2 dueonly"><span>Collected</span><b>${money(s.collected)}</b></div>`;
  renderTa();
+ if(window.renderAttMonthReport)renderAttMonthReport();
  let ds=Object.keys(att).sort().reverse().slice(0,31);
- $('attList').innerHTML=ds.length?ds.map(k=>{let x=att[k];return `<div class="orderrow"><div class="itemtop"><b>${fmtDate(k)}</b><span class="sfa-st ${x.out?'ok':'warn'}">${x.out?workHours(x)||'Closed':'Not closed'}</span></div><div class="sfa-meta">Start ${tm(x.in&&x.in.t)} ${x.in?mapLink(x.in):''} · Close ${tm(x.out&&x.out.t)} ${x.out?mapLink(x.out):''}</div><div class="srow"><button class="mini" onclick="showEodModal('${k}')">View EOD</button><button class="mini" onclick="shareAttDay('${k}')">WhatsApp</button></div></div>`}).join(''):'<div class="empty">No attendance yet</div>';
- let da=$('dAtt');if(da)da.innerHTML=a.in?`🕘 Started ${tm(a.in.t)}${a.out?' · Closed '+tm(a.out.t):' · Day not closed yet'}`:'🕘 Day not started. Open Attendance and press Start Day.';
+ $('attList').innerHTML=ds.length?ds.map(k=>{let x=att[k];return `<div class="orderrow"><div class="itemtop"><b>${fmtDate(k)}</b><span class="sfa-st ${x.skip?'warn':(x.out?'ok':'info')}">${x.skip?'Skipped':(x.out?workHours(x)||'Closed':'On Duty')}</span></div><div class="sfa-meta">${x.skip?esc(x.reason||'Skipped'):`In ${tm(x.in&&x.in.t)} ${x.in&&x.in.lat!=null?mapLink(x.in):''} · Out ${tm(x.out&&x.out.t)} ${x.out&&x.out.lat!=null?mapLink(x.out):''}`}</div><div class="srow"><button class="mini" onclick="showEodModal('${k}')">View EOD</button><button class="mini" onclick="shareAttDay('${k}')">WhatsApp</button></div></div>`}).join(''):'<div class="empty">No attendance yet</div>';
+ let da=$('dAtt');if(da)da.innerHTML=a.in?(a.skip?`🕘 Day In Skipped (${esc(a.reason)})`:`🕘 Started ${tm(a.in.t)}${a.out?' · Closed '+tm(a.out.t):' · Day active'}`):'🕘 Day not started. Open Attendance and press Day In.';
 }
 function csvAtt(){
- let rows=[['Date','Start Time','Start Lat','Start Lng','Close Time','Close Lat','Close Lng','Working Time','Orders','Sales','Collected','TA_DA']];
- Object.keys(att).sort().forEach(k=>{let x=att[k],s=daySummary(k);rows.push([k,tm(x.in&&x.in.t),x.in?x.in.lat:'',x.in?x.in.lng:'',tm(x.out&&x.out.t),x.out?x.out.lat:'',x.out?x.out.lng:'',workHours(x),s.orders,s.sales,s.collected,s.ta])});
+ let rows=[['Date','Status','Start Time','Start Lat','Start Lng','Close Time','Close Lat','Close Lng','Working Time','Orders','Sales','Collected','TA_DA']];
+ Object.keys(att).sort().forEach(k=>{let x=att[k],s=daySummary(k);rows.push([k,x.skip?'Skipped':'Present',tm(x.in&&x.in.t),x.in?x.in.lat:'',x.in?x.in.lng:'',tm(x.out&&x.out.t),x.out?x.out.lat:'',x.out?x.out.lng:'',workHours(x),s.orders,s.sales,s.collected,s.ta])});
  download('KFK-attendance.csv',csvText(rows),'text/csv;charset=utf-8');
 }
-/* ---------- dues ---------- */
+/* ---------- dues & advance payments ---------- */
 function renderPayInfo(){
  let s=findShop($('payShop').value);
  if(!s){$('payInfo').innerHTML='';return}
@@ -828,17 +1000,19 @@ function renderPayInfo(){
 function savePay(){
  let s=findShop($('payShop').value),amt=num($('payAmount').value);
  if(!s){alert('Select a saved shop.');return}if(!(amt>0)){alert('Enter a valid amount.');return}
- payments.push({id:Date.now(),date:$('payDate').value||today(),shop:s.name,amount:amt,note:$('payNote').value.trim()});
- save();$('payAmount').value='';$('payNote').value='';renderPayInfo();renderAll();toast('Payment of '+money(amt)+' saved from '+s.name+'.');
+ let kind=$('payKind')?$('payKind').value:'due',method=$('payMethod')?$('payMethod').value:'Cash',status=$('payStatus')?$('payStatus').value:'Settled';
+ payments.push({id:Date.now(),date:$('payDate').value||today(),shop:s.name,amount:amt,kind,method,status,note:$('payNote').value.trim()});
+ save();$('payAmount').value='';$('payNote').value='';renderPayInfo();renderAll();toast((kind==='advance'?'Advance ':'Payment ')+money(amt)+' saved.');
 }
+window.togglePayStatus=id=>{let p=payments.find(x=>x.id===id);if(!p)return;p.status=p.status==='Pending'?'Settled':'Pending';save();renderDues();};
 function renderDues(){
  let bal=allBalances(),r=$('dueRoad').value,q=lc($('dueSearch').value);
  let tot=0,cnt=0;shops.forEach(s=>{let b=bal[lc(s.name)]||0;if(b>0.009){tot+=b;cnt++}});
  $('duesTotal').textContent=money(tot);$('duesCount').textContent=cnt;
- let rows=shops.map((s,i)=>({s,i,b:bal[lc(s.name)]||0})).filter(x=>x.b>0.009&&(r==='all'||String(sroad(x.s))===r)&&(!q||lc(x.s.name).includes(q))).sort((a,b)=>b.b-a.b);
- $('dueList').innerHTML=rows.length?rows.map(({s,i,b})=>`<div class="orderrow"><div class="itemtop"><b>${esc(s.name)}</b><strong style="color:#b42318">${money(b)}</strong></div><div class="muted"><span class="chip">${esc(roadName(sroad(s)))}</span>${esc(s.address)}</div><div class="srow"><button class="mini" onclick="collectFrom(${i})">Collect</button></div></div>`).join(''):'<div class="empty">No dues</div>';
+ let rows=shops.map((s,i)=>({s,i,b:bal[lc(s.name)]||0})).filter(x=>Math.abs(x.b)>0.009&&(r==='all'||String(sroad(x.s))===r)&&(!q||lc(x.s.name).includes(q))).sort((a,b)=>b.b-a.b);
+ $('dueList').innerHTML=rows.length?rows.map(({s,i,b})=>`<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button><strong style="color:${b>0?'#b42318':'#1f6e34'}">${b>0?money(b):'Adv '+money(-b)}</strong></div><div class="sfa-meta">${esc(roadName(sroad(s)))}${s.address?' · '+esc(s.address):''}</div><div class="srow"><button class="mini" onclick="collectFrom(${i})">Collect</button></div></div>`).join(''):'<div class="empty">No dues</div>';
  let pl=payments.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id).slice(0,30);
- $('payList').innerHTML=pl.length?pl.map(p=>`<div class="orderrow"><div class="itemtop"><b>${esc(p.shop)}</b><strong style="color:#2d7a34">${money(p.amount)}</strong></div><div class="muted">${fmtDate(p.date)}${p.note?' · '+esc(p.note):''}</div><div class="srow"><button class="danger" onclick="delPay(${p.id})">Delete</button></div></div>`).join(''):'<div class="empty">No payments yet</div>';
+ $('payList').innerHTML=pl.length?pl.map(p=>`<div class="orderrow"><div class="itemtop"><b>${esc(p.shop)}</b><strong style="color:#2d7a34">${money(p.amount)}</strong></div><div class="sfa-meta"><span class="sfa-st ${p.status==='Pending'?'warn':'ok'}" onclick="togglePayStatus(${p.id})">${esc(p.status||'Settled')}</span> · ${fmtDate(p.date)} · ${esc(p.method||'Cash')} · ${p.kind==='advance'?'Advance':'Due'}${p.note?' · '+esc(p.note):''}</div><div class="srow"><button class="danger" onclick="delPay(${p.id})">Delete</button></div></div>`).join(''):'<div class="empty">No payments yet</div>';
 }
 window.collectFrom=i=>{$('payShop').value=shops[i].name;renderPayInfo();$('payAmount').focus();$('payShop').scrollIntoView({behavior:'smooth',block:'center'});};
 window.delPay=id=>{let i=payments.findIndex(p=>p.id===id);if(i<0)return;let p=payments[i];let bid=binAdd('payment',p,null,p.shop+' · '+money(p.amount));payments.splice(i,1);save();renderAll();toast('Moved to Bin.','Undo',()=>binRestore(bid));};
@@ -847,8 +1021,9 @@ function repFilter(){let per=$('repPeriod').value,d=$('reportDate').value,r=$('r
 function renderReport(){
  let f=repFilter(),day=f.list,items=day.flatMap(o=>o.items.map(i=>({...i,o})));
  let sum=l=>l.reduce((a,o)=>a+o.total,0);
- $('rSales').textContent=money(sum(day));$('rCount').textContent=day.length;
- $('rQty').textContent=items.reduce((a,x)=>a+(x.type==='return'?-x.qty:x.qty),0).toLocaleString('en-BD');
+ $('rSales').textContent=money(sum(day));
+ if($('rDeliv'))$('rDeliv').textContent=money(sum(day.filter(o=>o.status==='Delivered')));
+ $('rCount').textContent=day.length;
  $('rShops').textContent=new Set(day.map(o=>lc(o.shop))).size;
  $('rDisc').textContent=money(day.reduce((a,o)=>a+o.discount,0));
  $('rRet').textContent=money(-items.filter(x=>x.type==='return').reduce((a,x)=>a+x.total,0));
@@ -891,11 +1066,12 @@ function renderDash(){
  $('dMonth').textContent=money(sum(month));$('dOrders').textContent=month.length;
  $('dCollected').textContent=money(payments.filter(p=>(p.date||'').slice(0,7)===mon).reduce((a,p)=>a+p.amount,0));
  let bal=allBalances(),due=0;Object.values(bal).forEach(b=>{if(b>0)due+=b});$('dDue').textContent=money(due);
- let tg=num(profile.target),ms=sum(month);
+ let tg=num(profile.target),tMode=profile.targetMode==='delivered'?'delivered':'invoice';
+ let msInv=sum(month),msDel=sum(month.filter(o=>o.status==='Delivered')),ms=tMode==='delivered'?msDel:msInv;
  if(tg>0){
   let pct=Math.min(100,Math.round(ms/tg*100)),now=new Date(),dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=dim-now.getDate()+1,need=Math.max(0,tg-ms);
-  $('dTarget').innerHTML=`<div class="row2"><span>Target</span><b>${money(tg)}</b></div><div class="row2"><span>Achieved</span><b>${money(ms)} (${Math.round(ms/tg*100)}%)</b></div><div class="prog"><i style="width:${pct}%"></i></div>`+(need>0?`<div class="muted">${money(need)} remaining · ${left} days left · about ${money(Math.ceil(need/left))} per day needed</div>`:'<div class="muted" style="color:#2d7a34;font-weight:700">Target achieved 🎉</div>');
- }else $('dTarget').innerHTML='<div class="empty">Set a monthly target in Profile to track progress here.</div>';
+  $('dTarget').innerHTML=`<div class="row2"><span>Target (${tMode==='delivered'?'Delivered':'Invoice'})</span><b>${money(tg)}</b></div><div class="row2"><span>Achieved</span><b>${money(ms)} (${Math.round(ms/tg*100)}%)</b></div><div class="sfa-meta" style="margin:2px 0 6px">Invoice: ${money(msInv)} · Delivered: ${money(msDel)}</div><div class="prog"><i style="width:${pct}%"></i></div>`+(need>0?`<div class="muted">${money(need)} remaining · ${left} days left · about ${money(Math.ceil(need/left))} per day needed</div>`:'<div class="muted" style="color:#2d7a34;font-weight:700">Target achieved 🎉</div>')+`<div class="srow" style="margin-top:8px"><button type="button" class="mini" onclick="openTargetModal()">🎯 Adjust Target</button></div>`;
+ }else $('dTarget').innerHTML=`<div class="empty">No monthly target set yet.</div><button type="button" class="primary" style="width:100%" onclick="openTargetModal()">🎯 Set Monthly Target</button>`;
  let mx=Math.max(...byDay,1);
  $('dBars').innerHTML=days.map((d,i)=>`<div class="bar"><small>${byDay[i]?Math.round(byDay[i]):''}</small><i style="height:${Math.round(byDay[i]/mx*85)}%"></i><b>${d.slice(8)}/${d.slice(5,7)}</b></div>`).join('');
  let pm={};month.flatMap(o=>o.items).forEach(x=>{pm[x.name]??={qty:0,total:0};pm[x.name].qty+=(x.type==='return'?-x.qty:x.qty);pm[x.name].total+=x.total});
@@ -907,13 +1083,49 @@ function renderDash(){
  let sm={};month.forEach(o=>{sm[o.shop]=(sm[o.shop]||0)+o.total});
  let ts=Object.entries(sm).sort((a,b)=>b[1]-a[1]).slice(0,5);
  $('dShops').innerHTML=ts.length?ts.map(([n,v])=>`<div class="orderrow"><div class="itemtop"><b>${esc(n)}</b><span class="price">${money(v)}</span></div></div>`).join(''):'<div class="empty">No data this month</div>';
+ if(window.renderLeaderboard)renderLeaderboard();
 }
 /* ---------- profile & backup ---------- */
-function saveProfile(){profile={name:$('pName').value.trim(),role:$('pRole').value.trim(),company:$('pCompany').value.trim(),phone:$('pPhone').value.trim(),target:num($('pTarget').value)};save();document.activeElement&&document.activeElement.blur();renderAll();toast('Profile saved.');}
+function showHubInfo(){
+ let el=$('pHubInfo');if(!el)return;
+ el.innerHTML=profile.hubLat!=null?`<a href="https://www.google.com/maps?q=${profile.hubLat},${profile.hubLng}" target="_blank" rel="noopener">📍 ${profile.hubLat}, ${profile.hubLng}</a> <button type="button" class="mini" onclick="clearHubGps()">✕</button>`:'No hub pinned';
+}
+window.clearHubGps=()=>{delete profile.hubLat;delete profile.hubLng;save();showHubInfo();};
+async function captureHubGps(){
+ let btn=$('pHubGpsBtn');if(!btn)return;
+ let old=btn.textContent;btn.disabled=true;btn.textContent='Getting GPS...';
+ let pos=await getPos();btn.disabled=false;btn.textContent=old;
+ if(!pos){toast('Turn on GPS to pin Hub');return;}
+ profile.hubLat=pos.lat;profile.hubLng=pos.lng;save();showHubInfo();toast('Base / Hub GPS saved!');
+}
+function saveProfile(){
+ profile=Object.assign({},profile,{
+  name:$('pName').value.trim(),
+  role:$('pRole').value.trim(),
+  company:$('pCompany').value.trim(),
+  phone:$('pPhone').value.trim(),
+  target:num($('pTarget').value),
+  visitTarget:Math.max(1,num($('pVisitTarget')?$('pVisitTarget').value:20)||20),
+  targetMode:$('pTgtMode')?$('pTgtMode').value:'invoice',
+  geoRadius:num($('pRadius')?$('pRadius').value:100)||100
+ });
+ save();document.activeElement&&document.activeElement.blur();renderAll();toast('Account & Targets saved.');
+}
 function daysSince(iso){if(!iso)return null;return Math.floor((Date.now()-new Date(iso).getTime())/86400000);}
 function renderProfile(){
  let ae=document.activeElement;
- if(!(ae&&['pName','pRole','pCompany','pPhone','pTarget'].includes(ae.id))){$('pName').value=profile.name||'';$('pRole').value=profile.role||'';$('pCompany').value=profile.company||'';$('pPhone').value=profile.phone||'';$('pTarget').value=profile.target||'';}
+ if(!(ae&&['pName','pRole','pCompany','pPhone','pTarget','pVisitTarget','pTgtMode','pRadius'].includes(ae.id))){
+  $('pName').value=profile.name||'';
+  $('pRole').value=profile.role||'Sales Representative (SR)';
+  $('pCompany').value=profile.company||'';
+  $('pPhone').value=profile.phone||'';
+  $('pTarget').value=profile.target||'';
+  if($('pVisitTarget'))$('pVisitTarget').value=profile.visitTarget||20;
+  if($('pTgtMode'))$('pTgtMode').value=profile.targetMode==='delivered'?'delivered':'invoice';
+  if($('pRadius'))$('pRadius').value=String(geoRadius());
+ }
+ showHubInfo();
+ if(window.renderBioSettings)renderBioSettings();
  $('pStats').innerHTML=`Total orders: ${orders.length}<br>Total shops: ${shops.length}<br>Total products: ${products.length}<br>Total sales: ${money(orders.reduce((a,o)=>a+o.total,0))}`;
  let ds=daysSince(lastBackup);$('bkInfo').textContent=lastBackup?`Last backup: ${new Date(lastBackup).toLocaleDateString('en-GB')} (${ds===0?'today':ds+' days ago'}). Send the file to yourself on WhatsApp or save it to Google Drive.`:'No backup taken yet. Press Backup Data and keep the file safe (WhatsApp / Google Drive).';
  let un=document.getElementById('mUser');if(un)un.textContent=profile.name||'Kazi Farms Kitchen';
@@ -953,6 +1165,8 @@ function renderRoadSelects(){
 }
 function renderAll(){
  applyMode();stkInval();renderRoadSelects();renderRoadSettings();renderShopNames();renderShopInfo();updateTotals();renderShopList();renderOrders();renderRoute();renderAtt();renderDues();renderReport();renderDash();renderProducts();renderProfile();renderOfferSettings();renderBanner();renderHome();renderMore();
+ if(window.renderAssets)renderAssets();
+ if(window.renderAttMonthReport)renderAttMonthReport();
  if(currentPage==='catalog')renderCatalog();
  if(currentPage==='stock')renderStock();
  if(currentPage==='bin')renderBin();
@@ -972,22 +1186,36 @@ function init(){
  $('qty').addEventListener('input',calcLine);
  $('orderRoad').onchange=()=>{renderShopNames()};
  $('shopName').addEventListener('input',onShopInput);
- $('discount').addEventListener('input',updateTotals);$('ofAdd').addEventListener('click',addOffer);$('orderOnlyChk').addEventListener('change',e=>{profile.orderOnly=e.target.checked;save();renderAll();});$('paidNow').addEventListener('input',updateTotals);
- document.querySelectorAll('#lineType button').forEach(b=>b.onclick=()=>{lineType=b.dataset.t;document.querySelectorAll('#lineType button').forEach(x=>x.classList.toggle('on',x===b));calcLine();});
+ $('discount').addEventListener('input',updateTotals);$('ofAdd').addEventListener('click',addOffer);
+ $('orderOnlyChk').addEventListener('change',e=>{profile.orderOnly=e.target.checked;save();renderAll();});
+ if($('skipDayChk'))$('skipDayChk').addEventListener('change',e=>{profile.skipDayAllowed=e.target.checked;save();renderAtt();renderHome();});
+ $('paidNow').addEventListener('input',updateTotals);
+ document.querySelectorAll('#ordTypeSeg button').forEach(b=>b.onclick=()=>{ordType=b.dataset.ot;document.querySelectorAll('#ordTypeSeg button').forEach(x=>x.classList.toggle('on',x===b));});
+ document.querySelectorAll('#lineType button').forEach(b=>b.onclick=()=>{lineType=b.dataset.t;document.querySelectorAll('#lineType button').forEach(x=>x.classList.toggle('on',x===b));if($('retReasonBox'))$('retReasonBox').style.display=lineType==='return'?'':'none';calcLine();});
+ if($('ofType'))$('ofType').onchange=()=>{let d=$('ofType').value==='disc';if($('ofGiftFields'))$('ofGiftFields').style.display=d?'none':'';if($('ofDiscField'))$('ofDiscField').style.display=d?'':'none';};
  $('addItem').onclick=addItem;$('saveOrder').onclick=saveOrder;$('cancelOrderEdit').onclick=()=>{resetOrderForm();toast('Edit cancelled');};
  $('saveShop').onclick=saveShop;$('cancelEdit').onclick=resetShopForm;$('bulkAdd').onclick=bulkAdd;
  if($('sGpsBtn'))$('sGpsBtn').onclick=captureShopGps;
+ if($('pHubGpsBtn'))$('pHubGpsBtn').onclick=captureHubGps;
+ if($('addRoadBtn'))$('addRoadBtn').onclick=addRoad;
+ document.querySelectorAll('#shopTabs [data-st]').forEach(b=>b.onclick=()=>setShopTab(b.dataset.st));
+ document.querySelectorAll('#attTabs [data-at]').forEach(b=>b.onclick=()=>setAttTab(b.dataset.at));
  $('saveProd').onclick=saveProd;$('cancelProd').onclick=resetProdForm;$('bulkProdAdd').onclick=bulkProdAdd;
  $('savePay').onclick=savePay;$('payShop').addEventListener('input',renderPayInfo);
  ['reportDate','repPeriod','reportRoad'].forEach(id=>$(id).onchange=renderReport);
- ['filterDate','ordPeriod','filterRoad','ordStatusFilter'].forEach(id=>{if($(id))$(id).onchange=renderOrders;});$('ordSearch').oninput=renderOrders;
+ ['filterDate','ordPeriod','filterRoad','ordStatusFilter','ordTypeFilter'].forEach(id=>{if($(id))$(id).onchange=renderOrders;});$('ordSearch').oninput=renderOrders;
  ['routeDate','routeRoad'].forEach(id=>$(id).onchange=renderRoute);
  $('dueRoad').onchange=renderDues;$('dueSearch').oninput=renderDues;
- $('shopRoadFilter').onchange=renderShopList;$('shopSearch').oninput=renderShopList;
+ ['shopRoadFilter','shopCatFilter'].forEach(id=>{if($(id))$(id).onchange=renderShopList;});$('shopSearch').oninput=renderShopList;
+ if($('shopNearBtn'))$('shopNearBtn').onclick=toggleNearestShop;
  $('productFilter').oninput=renderProducts;$('prodCatFilter').onchange=renderProducts;
  $('attStart').onclick=()=>markAtt('in');$('attClose').onclick=()=>markAtt('out');$('attShare').onclick=shareAtt;$('attCsv').onclick=csvAtt;$('csvLines').onclick=csvLines;$('csvShops').onclick=csvShops;
+ if($('attSelfie'))$('attSelfie').onchange=handleSelfieFile;
+ if($('attSkip'))$('attSkip').onclick=skipDayIn;
  if($('taAddBtn'))$('taAddBtn').onclick=addTa;
+ if($('taShareBtn'))$('taShareBtn').onclick=shareTaReport;
  if($('routeNearBtn'))$('routeNearBtn').onclick=toggleNearestRoute;
+ if($('routeAutoSeqBtn'))$('routeAutoSeqBtn').onclick=autoSequenceRoute;
  if($('attEod'))$('attEod').onclick=()=>showEodModal(today());
  if($('routeChallanBtn'))$('routeChallanBtn').onclick=()=>showChallanModal($('routeDate').value,$('routeRoad').value);
  if($('ordChallanBtn'))$('ordChallanBtn').onclick=()=>showChallanModal($('filterDate').value,$('filterRoad').value);
@@ -1016,12 +1244,24 @@ function packText(i){
  return i.s+(i.p?' · '+i.p+' pcs':'');
 }
 function imgTag(src){return `<img src="${src}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ld');this.parentNode.classList.add('done')">`}
+function isPromoCatalogItem(i){
+ return offers.some(o=>{
+  if(o.on===false)return false;
+  if(o.product&&lc(o.product)===lc(i.n))return true;
+  if(o.scope==='all')return true;
+  if(o.scope==='ice'&&i.c==='ice')return true;
+  if(o.scope==='frozen'&&i.c==='frozen')return true;
+  return false;
+ });
+}
 function catFiltered(){
  let words=lc(catState.q).split(/\s+/).filter(Boolean);
  return CAT_ITEMS.filter(i=>{
+  let pr=catProd(i);if(pr&&pr.hidden)return false;
   if(i.c!==catState.tab)return false;
   if(i.c==='ice'&&catState.brand!=='all'&&i.b!==catState.brand)return false;
-  if(catState.group!=='all'&&i.g!==catState.group)return false;
+  if(catState.group==='__promo__'){if(!isPromoCatalogItem(i))return false;}
+  else if(catState.group!=='all'&&i.g!==catState.group)return false;
   if(!words.length)return true;
   let hay=lc([i.n,i.t,i.b||'',bname(i.b||''),i.g,i.s].join(' '));
   return words.every(w=>hay.includes(w));
@@ -1029,16 +1269,19 @@ function catFiltered(){
 }
 function renderCatalog(){
  if(!$('catalog'))return;
- $('catSwitch').innerHTML=CAT_TABS.map(t=>`<button data-tab="${t.id}" class="${catState.tab===t.id?'on':''}"><span>${t.icon}</span>${t.label}<em>${CAT_ITEMS.filter(i=>i.c===t.id).length}</em></button>`).join('');
- let inTab=CAT_ITEMS.filter(i=>i.c===catState.tab);
+ $('catSwitch').innerHTML=CAT_TABS.map(t=>`<button data-tab="${t.id}" class="${catState.tab===t.id?'on':''}"><span>${t.icon}</span>${t.label}<em>${CAT_ITEMS.filter(i=>i.c===t.id&&!(catProd(i)&&catProd(i).hidden)).length}</em></button>`).join('');
+ let inTab=CAT_ITEMS.filter(i=>i.c===catState.tab&&!(catProd(i)&&catProd(i).hidden));
  let chips='';
  if(catState.tab==='ice'){
   chips+=`<div class="chips-row">`+[['all','All Brands'],...Object.keys(BRAND_INFO).map(b=>[b,bname(b)])].map(([v,l])=>`<button data-brand="${esc(v)}" class="${catState.brand===v?'on':''}">${esc(l)}</button>`).join('')+`</div>`;
   inTab=inTab.filter(i=>catState.brand==='all'||i.b===catState.brand);
  }
  let groups=[...new Set(inTab.map(i=>i.g))];
- if(catState.group!=='all'&&!groups.includes(catState.group))catState.group='all';
- chips+=`<div class="chips-row">`+[['all','All'],...groups.map(g=>[g,g])].map(([v,l])=>`<button data-group="${esc(v)}" class="${catState.group===v?'on':''}">${esc(l)}</button>`).join('')+`</div>`;
+ let hasPromo=inTab.some(isPromoCatalogItem);
+ if(catState.group!=='all'&&catState.group!=='__promo__'&&!groups.includes(catState.group))catState.group='all';
+ if(catState.group==='__promo__'&&!hasPromo)catState.group='all';
+ let gList=[['all','All'],...(hasPromo?[['__promo__','🎁 On Offer']]:[]),...groups.map(g=>[g,g])];
+ chips+=`<div class="chips-row">`+gList.map(([v,l])=>`<button data-group="${esc(v)}" class="${catState.group===v?'on':''}">${esc(l)}</button>`).join('')+`</div>`;
  $('catChips').innerHTML=chips;$('catChips').style.display=catState.filter?'':'none';renderCatBar();
  $('catSearch').placeholder=catState.tab==='frozen'?'Search frozen items…':'Search ice cream…';
  $('catClr').classList.toggle('show',!!catState.q);
@@ -1179,23 +1422,26 @@ function renderHome(){
  let t=today(),a=att[t]||{},s=daySummary(t);
  let first=(profile.name||'').trim().split(/\s+/)[0],hr=new Date().getHours(),g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
  let rd=roads[todayRoad()],rn=rd?rd.name:'';
- let mon=t.slice(0,7),ms=orders.filter(o=>(o.date||'').slice(0,7)===mon).reduce((x,o)=>x+o.total,0),tg=num(profile.target);
+ let mon=t.slice(0,7),mOrd=orders.filter(o=>(o.date||'').slice(0,7)===mon),tMode=profile.targetMode==='delivered'?'delivered':'invoice';
+ let ms=(tMode==='delivered'?mOrd.filter(o=>o.status==='Delivered'):mOrd).reduce((x,o)=>x+o.total,0),tg=num(profile.target);
  let tgtHtml='';
  if(tg>0){
   let pct=Math.min(100,Math.round(ms/tg*100)),now=new Date(),dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=dim-now.getDate()+1,need=Math.max(0,tg-ms);
-  tgtHtml=`<div class="sfa-tgt"><div class="sfa-tgt-top"><span>🎯 Monthly Target (${Math.round(ms/tg*100)}%)</span><b>${money(ms)} / ${money(tg)}</b></div><div class="prog"><i style="width:${pct}%"></i></div><div class="sfa-tgt-sub">${need>0?`${money(need)} left · ${left} days · ${money(Math.ceil(need/left))}/day needed`:'Monthly target achieved 🎉'}</div></div>`;
+  tgtHtml=`<div class="sfa-tgt" onclick="openTargetModal()"><div class="sfa-tgt-top"><span>🎯 Monthly Target · ${tMode==='delivered'?'Delivered':'Invoice'} (${Math.round(ms/tg*100)}%)</span><b>${money(ms)} / ${money(tg)}</b></div><div class="prog"><i style="width:${pct}%"></i></div><div class="sfa-tgt-sub">${need>0?`${money(need)} left · ${left} days · ${money(Math.ceil(need/left))}/day needed`:'Monthly target achieved 🎉'}</div></div>`;
+ }else{
+  tgtHtml=`<div class="sfa-tgt"><div class="sfa-tgt-top"><span>🎯 Monthly Sales Target</span><button type="button" class="mini" onclick="openTargetModal()">Set Target</button></div><div class="sfa-tgt-sub">Track Invoice or Delivered target achievement &amp; daily required rate</div></div>`;
  }
  let shiftHtml=a.in
-  ?`<div class="sfa-shift on"><div class="sfa-shift-tx"><b>🟢 On Duty · Started ${tm(a.in.t)}</b><small>${a.out?'Closed at '+tm(a.out.t)+' ('+workHours(a)+')':'Day active · '+s.visited+'/'+s.sched+' scheduled visited'}</small></div><button type="button" class="secondary" data-sfa="eod">📋 EOD</button></div>`
-  :`<div class="sfa-shift"><div class="sfa-shift-tx"><b>🕘 Day not started</b><small>Press Start Day to log GPS attendance</small></div><button type="button" class="primary" data-sfa="start">▶ Start Day</button></div>`;
- let tiles=[['new','New Order'],['catalog','Product List'],['orders','Orders'],['stock','Stock'],['att','Attendance'],['report','Reports'],['products','Products &amp; Prices'],['dues','Dues'],['bin','Bin']].filter(x=>!(x[0]==='dues'&&orderOnly()));
+  ?`<div class="sfa-shift on"><div class="sfa-shift-tx"><b>${a.skip?'🟡 Skip Exception · '+esc(a.reason||'Allowed'):'🟢 On Duty · Started '+tm(a.in.t)}</b><small>${a.out?'Closed at '+tm(a.out.t)+' ('+workHours(a)+')':'Day active · '+s.visited+'/'+visitTarget()+' visits'}</small></div><button type="button" class="secondary" data-sfa="eod">📋 EOD</button></div>`
+  :`<div class="sfa-shift"><div class="sfa-shift-tx"><b>🕘 Day not started</b><small>Press Day In to log GPS &amp; selfie attendance</small></div><div style="display:flex;gap:6px">${profile.skipDayAllowed!==false?'<button type="button" class="secondary sfa-sm-btn" data-sfa="skip">Skip</button>':''}<button type="button" class="primary" data-sfa="start">▶ Day In</button></div></div>`;
+ let tiles=[['new','New Order'],['catalog','Product List'],['orders','Orders'],['stock','Stock'],['att','Attendance'],['tada','TA / DA'],['dues','Dues'],['report','Reports'],['products','Products &amp; Prices'],['prof','Profile'],['bin','Bin']].filter(x=>!(x[0]==='dues'&&orderOnly()));
  el.innerHTML=`<div class="hero"><img src="logo.jpg" alt=""><div><h2>${g}${first?', '+esc(first):''}</h2><p>${fmtDate(t)}${rn?' · '+esc(rn):''}</p></div></div>
 ${shiftHtml}
 <div class="hstats"><div class="hs"><small>Today's orders</small><b>${s.orders}</b></div><div class="hs"><small>Today's sales</small><b>${money(s.sales)}</b></div></div>
-<div class="sfa-kpis"><div class="sfa-kpi"><small>Strike Rate</small><b>${s.strike}%</b><em>${s.shops}/${s.sched} outlets</em></div><div class="sfa-kpi"><small>Drop Size</small><b>${money(s.drop)}</b><em>Avg / memo</em></div><div class="sfa-kpi"><small>LPC</small><b>${s.lpc.toFixed(1)}</b><em>Lines / memo</em></div></div>
+<div class="sfa-kpis"><div class="sfa-kpi"><small>Strike Rate</small><b>${s.strike}%</b><em>${s.shops}/${s.sched} ordered</em></div><div class="sfa-kpi"><small>Visits / Tgt</small><b>${s.visited}/${visitTarget()}</b><em>Outlets</em></div><div class="sfa-kpi"><small>Drop / LPC</small><b>${money(s.drop)}</b><em>LPC ${s.lpc.toFixed(1)}</em></div></div>
 ${tgtHtml}
 <div class="sfa-qacts"><button type="button" data-sfa="challan">🚚 Van Load / Challan</button><button type="button" data-sfa="eod">📋 EOD Supervisor Report</button></div>
-<div class="big2"><button class="bigt pri" data-go="route"><span class="bi">${ico('route')}</span><b>My Route</b><small>Check-in &amp; outlet checklist</small></button><button class="bigt sec" data-go="shops"><span class="bi">${ico('shops')}</span><b>My Shops</b><small>GPS &amp; freezer profiles</small></button></div>
+<div class="big2"><button class="bigt pri" data-go="route"><span class="bi">${ico('route')}</span><b>My Route</b><small>PJP, Check-in &amp; audit</small></button><button class="bigt sec" data-go="shops"><span class="bi">${ico('shops')}</span><b>My Shops</b><small>Outlets, GPS &amp; assets</small></button></div>
 <div class="tgrid">${tiles.map(x=>`<button class="tile" data-go="${x[0]}"><i>${ico(x[0])}</i><span>${x[1]}</span></button>`).join('')}</div>`;
 }
 function showChallanModal(d,r){
@@ -1240,7 +1486,7 @@ function showChallanModal(d,r){
 function renderMore(){
  let el=$('more');if(!el||currentPage!=='more')return;
  const T=(go,l)=>`<button class="tile" data-go="${go}"><i>${ico(go)}</i><span>${l}</span></button>`;
- let perf=[['dash','Dashboard'],['att','Attendance'],['report','Reports']];
+ let perf=[['dash','Dashboard'],['att','Attendance'],['tada','TA / DA'],['report','Reports']];
  let more=[['orders','Orders'],['stock','Stock'],['products','Products &amp; Prices'],['dues','Dues'],['bin','Bin'],['prof','Profile'],['share','Share App']].filter(x=>!(x[0]==='dues'&&orderOnly()));
  el.innerHTML=`<div class="tsec">Performance:</div><div class="tgrid">${perf.map(x=>T(x[0],x[1])).join('')}</div><div class="tsec">More:</div><div class="tgrid">${more.map(x=>T(x[0],x[1])).join('')}</div>`;
 }
@@ -1291,16 +1537,21 @@ function renderDashTop(){
  $('dRange').innerHTML=M.map(x=>`<button data-m="${x[0]}" class="${dashR.mode===x[0]?'on':''}">${x[1]}</button>`).join('');
  $('dCustom').style.display=dashR.mode==='custom'?'':'none';
  if(dashR.mode==='custom'){if(!$('dFrom').value)$('dFrom').value=today();if(!$('dTo').value)$('dTo').value=today()}
+ let tMode=profile.targetMode==='delivered'?'delivered':'invoice';
+ document.querySelectorAll('#dTgtMode button').forEach(b=>b.classList.toggle('on',b.dataset.tm===tMode));
  let nm=profile.name||'Kazi Farms Kitchen';$('dName').textContent=nm;$('dRole').textContent=profile.role||'Order Manager';$('dAv').textContent=nm.trim().charAt(0).toUpperCase()||'K';
  let r=dashRange(),ro=orders.filter(o=>(o.date||'')>=r.from&&(o.date||'')<=r.to);
  let total=ro.reduce((a,o)=>a+o.total,0),cnt=ro.length,avg=cnt?total/cnt:0,lines=ro.reduce((a,o)=>a+o.items.filter(i=>i.type!=='free').length,0),lpc=cnt?lines/cnt:0;
+ let pri=ro.filter(o=>o.ordType==='primary').length,sec=cnt-pri;
  let vis=new Set(ro.map(o=>lc(o.shop))).size,dow=String(new Date().getDay());
  let sched=shops.filter(s=>{let rd=roads[sroad(s)];return rd&&rd.days.includes(dow)}).length,isT=dashR.mode==='today';
- let denom=isT?sched:shops.length,pct=denom?Math.min(100,Math.round(vis/denom*100)):0;
- $('dOutlets').innerHTML=`<h4>Total Outlets</h4><div class="bn">${shops.length}</div><div class="kv"><span>${isT?'Scheduled':'Orders'}</span><b>${isT?sched:cnt}</b></div><div class="kv"><span>Visited</span><b>${vis}</b></div><div class="pbar"><i style="width:${pct}%"></i></div><small>${isT?'Scheduled vs Visited':'Visited vs Total'} ${pct}%</small>`;
- $('dMemo').innerHTML=`<h4>Total Memo</h4><div class="bn">${cnt}</div><div class="kv"><span>Total</span><b>${money(total)}</b></div><div class="kv"><span>Avg</span><b>${money(Math.round(avg))}</b></div><div class="kv"><span>LPC</span><b>${lpc.toFixed(2)}</b></div>`;
- let mon=today().slice(0,7),ms=orders.filter(o=>(o.date||'').slice(0,7)===mon).reduce((a,o)=>a+o.total,0),tg=num(profile.target),pc=tg>0?Math.min(100,Math.round(ms/tg*100)):0,C=2*Math.PI*34;
- $('dRing').innerHTML=`<div class="ringrow"><svg viewBox="0 0 80 80" width="96" height="96"><circle cx="40" cy="40" r="34" fill="none" stroke="#f3dcdc" stroke-width="9"/><circle cx="40" cy="40" r="34" fill="none" stroke="#c8141f" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*pc/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="46" text-anchor="middle" font-size="17" font-weight="800" fill="#c8141f">${pc}%</text></svg><div class="kvs"><div>Target: <b>${tg>0?money(tg):'Not set'}</b></div><div>Achieved: <b>${money(ms)}</b></div>${tg>0?'':'<small>Set a monthly target in Profile</small>'}</div></div>`;
+ let denom=isT?sched:shops.length,pct=denom?Math.min(100,Math.round(vis/denom*100)):0,missed=Math.max(0,denom-vis);
+ $('dOutlets').innerHTML=`<h4>Total Outlets</h4><div class="bn">${shops.length}</div><div class="kv"><span>${isT?'Scheduled':'Orders'}</span><b>${isT?sched:cnt}</b></div><div class="kv"><span>Visited</span><b>${vis}</b></div><div class="kv"><span>Missed / Pend</span><b>${missed}</b></div><div class="pbar"><i style="width:${pct}%"></i></div><small>${isT?'Scheduled vs Visited':'Visited vs Total'} ${pct}%</small>`;
+ $('dMemo').innerHTML=`<h4>Total Memo</h4><div class="bn">${cnt}</div><div class="kv"><span>Total</span><b>${money(total)}</b></div><div class="kv"><span>Avg</span><b>${money(Math.round(avg))}</b></div><div class="kv"><span>LPC</span><b>${lpc.toFixed(2)}</b></div>${pri?`<div class="kv"><span>Sec / Pri</span><b>${sec} / ${pri}</b></div>`:''}`;
+ let mon=today().slice(0,7),mOrd=orders.filter(o=>(o.date||'').slice(0,7)===mon);
+ let ms=(tMode==='delivered'?mOrd.filter(o=>o.status==='Delivered'):mOrd).reduce((a,o)=>a+o.total,0);
+ let tg=num(profile.target),pc=tg>0?Math.min(100,Math.round(ms/tg*100)):0,C=2*Math.PI*34;
+ $('dRing').innerHTML=`<div class="ringrow"><svg viewBox="0 0 80 80" width="96" height="96"><circle cx="40" cy="40" r="34" fill="none" stroke="#f3dcdc" stroke-width="9"/><circle cx="40" cy="40" r="34" fill="none" stroke="#c8141f" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*pc/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="46" text-anchor="middle" font-size="17" font-weight="800" fill="#c8141f">${pc}%</text></svg><div class="kvs"><div>Target: <b>${tg>0?money(tg):'Not set'}</b></div><div>${tMode==='delivered'?'Delivered':'Invoice'}: <b>${money(ms)}</b></div>${tg>0?'<button type="button" class="mini" style="margin-top:4px" onclick="openTargetModal()">🎯 Edit Target</button>':'<button type="button" class="mini" style="margin-top:4px" onclick="openTargetModal()">🎯 Set Monthly Target</button>'}</div></div>`;
 }
 function bindV28(){
  $('catBody').addEventListener('click',e=>{
@@ -1319,11 +1570,12 @@ function bindV28(){
  });
  ['home','more'].forEach(id=>$(id).addEventListener('click',e=>{
   let sb=e.target.closest('[data-sfa]');
-  if(sb){let act=sb.dataset.sfa;if(act==='start')markAtt('in');else if(act==='eod')showEodModal(today());else if(act==='challan')showChallanModal(today(),'all');return;}
-  let b=e.target.closest('[data-go]');if(!b)return;let g=b.dataset.go;if(g==='share')shareApp();else showPage(g);
+  if(sb){let act=sb.dataset.sfa;if(act==='start')markAtt('in');else if(act==='skip')skipDayIn();else if(act==='eod')showEodModal(today());else if(act==='challan')showChallanModal(today(),'all');return;}
+  let b=e.target.closest('[data-go]');if(!b)return;let g=b.dataset.go;if(g==='share')shareApp();else if(g==='tada')openTaDa();else showPage(g);
  }));
  $('browseProducts').onclick=()=>showPage('catalog');
  $('dRange').addEventListener('click',e=>{let b=e.target.closest('[data-m]');if(!b)return;dashR.mode=b.dataset.m;try{localStorage.setItem('kfk_drange',JSON.stringify(dashR.mode))}catch(_){}renderDashTop()});
+ if($('dTgtMode'))$('dTgtMode').addEventListener('click',e=>{let b=e.target.closest('[data-tm]');if(!b)return;profile.targetMode=b.dataset.tm;save();renderDash();renderHome();});
  $('dFrom').onchange=$('dTo').onchange=()=>renderDashTop();
  $('dSync').onclick=()=>{if(typeof cloudOn==='function'&&cloudOn())cloudSync('manual');else if(!gId()){showPage('prof');toast('Use Backup Data below to save your data.')}else toast('Turn on Google Drive Sync in Profile first.')};
 }
@@ -1426,14 +1678,15 @@ function renderStock(){
   let v=loc==='all'?(S.van[k]||0)+(S.wh[k]||0):S[loc][k];
   return{k,v:v===undefined?null:v,vv:S.van[k]||0,wv:S.wh[k]||0};
  }).filter(r=>r.v!==null);
- let low=rows.filter(r=>r.v>0&&r.v<=stock.cfg.low).length,out=rows.filter(r=>r.v<=0).length;
+ let low=rows.filter(r=>r.v>0&&r.v<=stock.cfg.low).length,out=rows.filter(r=>r.v<=0).length,rep=rows.filter(r=>r.vv<=stock.cfg.low&&r.wv>0).length;
  let val=rows.reduce((a,r)=>a+Math.max(0,r.v)*num((prodOf(r.k)||{}).trade),0),pcs=rows.reduce((a,r)=>a+Math.max(0,r.v),0);
  $('stkSum').innerHTML=`<div class="st"><small>Items</small><b>${rows.length}</b></div><div class="st"><small>Total pcs</small><b>${pcs.toLocaleString('en-US')}</b></div><div class="st"><small>Stock value</small><b>${money(val)}</b></div>`;
- $('stkChips').innerHTML=[['all','All ('+rows.length+')'],['low','Low ('+low+')'],['out','Out ('+out+')']].map(([k,l])=>`<button data-f="${k}" class="${stkState.f===k?'on':''}">${l}</button>`).join('');
+ $('stkChips').innerHTML=[['all','All ('+rows.length+')'],['low','Low ('+low+')'],['out','Out ('+out+')'],['rep','Replenish ('+rep+')']].map(([k,l])=>`<button data-f="${k}" class="${stkState.f===k?'on':''}">${l}</button>`).join('');
  let words=lc(stkState.q).split(/\s+/).filter(Boolean);
  let list=rows.filter(r=>{
   if(stkState.f==='low'&&!(r.v>0&&r.v<=stock.cfg.low))return false;
   if(stkState.f==='out'&&!(r.v<=0))return false;
+  if(stkState.f==='rep'&&!(r.vv<=stock.cfg.low&&r.wv>0))return false;
   let nm=lc(stkName(r.k));return words.every(w=>nm.includes(w));
  });
  const rank=v=>v<=0?0:(v<=stock.cfg.low?1:2);
@@ -1699,7 +1952,7 @@ function binEmpty(){
 }
 
 /* ================= Snapshot / restore ================= */
-function snapshot(){return{version:6,shops,orders,roads,profile,products,offers,payments,visits,att,ta,stock,bin}}
+function snapshot(){return{version:7,shops,orders,roads,profile,products,offers,payments,visits,att,ta,stock,bin}}
 function applySnapshot(x,fromCloud){
  if(fromCloud)cloudSup++;
  try{
@@ -1898,6 +2151,7 @@ function showLock(mode){
  else h=`<div class="lc"><h2>Welcome back</h2><p class="sub">Log in to continue to Order Manager.</p><label>Username</label><input id="lkU" autocomplete="username" autocapitalize="none" value="${esc(auth&&auth.u||'')}">${pwField('lkP','Password')}<label class="rem"><input type="checkbox" id="lkR" checked>Keep me logged in on this device</label><div class="err" id="lkErr"></div><button class="primary go" id="lkGo">Log in</button><button class="lnk" data-m="forgot">Forgot password?</button></div>`;
  $('lockBox').innerHTML=logo+h+`<div id="lockFoot">Version ${APP_VER}</div>`;$('lock').classList.add('show');document.body.style.overflow='hidden';
  if(mode==='login'&&gId())renderGoogleBtn();
+ if(mode==='login'&&window.renderBioLockBtn)renderBioLockBtn();
  let f=gId()&&mode==='login'?null:$('lkU')&&!$('lkU').value?$('lkU'):($('lkP')||$('lkC')||$('lkO'));if(f&&mode!=='rec')setTimeout(()=>{try{f.focus()}catch(e){}},300);
 }
 function unlock(){$('lock').classList.remove('show');document.body.style.overflow='';renderAll()}
