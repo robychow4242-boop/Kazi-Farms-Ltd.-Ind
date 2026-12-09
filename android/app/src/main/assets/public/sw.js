@@ -87,7 +87,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "f3b8dee3a18244d8eeb95e5673f8ac14"
   }, {
     "url": "kfk-app.js",
-    "revision": "14b4ef617aafefdfca4d61d7f826e496"
+    "revision": "2f5b63ef386cd27adb71ea5f7f78f60f"
   }, {
     "url": "index.html",
     "revision": "b818703bd493389c2665a8f4115ac67b"
@@ -345,7 +345,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "6ed826da152e35439de501eadfd7e26a"
   }, {
     "url": "kfk-app.js",
-    "revision": "14b4ef617aafefdfca4d61d7f826e496"
+    "revision": "2f5b63ef386cd27adb71ea5f7f78f60f"
   }, {
     "url": "kfk-sfa.js",
     "revision": "f3b8dee3a18244d8eeb95e5673f8ac14"
