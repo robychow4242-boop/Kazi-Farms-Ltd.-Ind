@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="./kfk.css" />
     <script src="./config.js"></script>
     <script src="./catalog.js"></script>
-    <script type="module" crossorigin src="./assets/index-CL_xtibT.js"></script>
+    <script type="module" crossorigin src="./assets/index-B8WCNj6J.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-Bi6gpLrC.css">
   <link rel="manifest" href="./manifest.webmanifest"></head>
   <body>
@@ -101,7 +101,8 @@
 <div id="stkList"></div>
 </section>
 <section id="route" class="panel">
-<div class="card"><div class="itemtop"><h2>Route Checklist</h2><button class="secondary sfa-sm-btn" id="routeChallanBtn" type="button">🚚 Challan</button></div>
+<div class="card"><div class="itemtop"><h2>Route Checklist (PJP)</h2><div style="display:flex;gap:6px"><button class="secondary sfa-sm-btn" id="routeNearBtn" type="button">📍 Nearest</button><button class="secondary sfa-sm-btn" id="routeChallanBtn" type="button">🚚 Challan</button></div></div>
+<div class="chips-row" id="routePjp"></div>
 <div class="grid"><div><label>Date</label><input type="date" id="routeDate"></div><div><label>Road</label><select id="routeRoad"></select></div></div>
 <div class="sfa-kpis" id="routeKpis"></div>
 <div class="muted" id="routeSummary" style="margin-top:8px"></div>
@@ -116,6 +117,7 @@
 <div class="actions"><button class="primary" id="attStart">Start Day</button><button class="primary" id="attClose" style="display:none">Close Day</button></div>
 <p class="muted">Time and your location are saved when you press the button. Allow location access if Chrome asks.</p></div>
 <div class="card"><h2>Today's Summary</h2><div id="attSummary"></div><div class="actions"><button class="primary" id="attEod" type="button" style="flex:1">📋 Full EOD Report</button><button class="secondary" id="attShare" style="flex:1">Share WhatsApp</button></div></div>
+<div class="card"><div class="itemtop"><h2>TA / DA &amp; Conveyance</h2><span class="muted" id="taMonthTot"></span></div><div class="grid"><div><label>Type</label><select id="taType"><option value="Conveyance">Conveyance (ভাড়া)</option><option value="Fuel">Bike Fuel (তেল)</option><option value="Food / DA">Food / DA (খাবার)</option><option value="Other">Other (অন্যান্য)</option></select></div><div><label>Amount (৳)</label><input id="taAmt" type="number" min="1" step="any" placeholder="0"></div></div><label>Note (optional)</label><input id="taNote" placeholder="e.g. Mirpur to Savar auto"><button class="secondary" id="taAddBtn" type="button" style="width:100%;margin-top:10px">+ Add Daily Expense</button><div id="taList" style="margin-top:10px"></div></div>
 <div class="card"><h2>Attendance History</h2><div id="attList"></div><button class="secondary" id="attCsv" style="width:100%;margin-top:8px">Excel: Attendance</button></div>
 </section>
 
