@@ -63,6 +63,7 @@ function nextOrderNo(d){
  return String(mx+1).padStart(3,'0');
 }
 let shops=LS('kfk_shops',[]),orders=LS('kfk_orders',[]).map(normOrder),payments=LS('kfk_payments',[]),visits=LS('kfk_visits',{}),profile=LS('kfk_profile',{}),lastBackup=LS('kfk_lastBackup',null),att=LS('kfk_att',{});
+let ta=LS('kfk_ta',[]);if(!Array.isArray(ta))ta=[];
 let products=LS('kfk_products',null);
 let offers=LS('kfk_offers',[]);if(!Array.isArray(offers))offers=[];
 if(!Array.isArray(products))products=DEFAULT_PRODUCTS.map(p=>({name:p.name,trade:p.trade,mrp:p.mrp,cat:guessCat(p.name)}));
@@ -78,7 +79,7 @@ function save(){
   localStorage.setItem('kfk_shops',JSON.stringify(shops));localStorage.setItem('kfk_orders',JSON.stringify(orders));
   localStorage.setItem('kfk_roads',JSON.stringify(roads));localStorage.setItem('kfk_profile',JSON.stringify(profile));
   localStorage.setItem('kfk_products',JSON.stringify(products));localStorage.setItem('kfk_payments',JSON.stringify(payments));
-  localStorage.setItem('kfk_visits',JSON.stringify(visits));localStorage.setItem('kfk_att',JSON.stringify(att));localStorage.setItem('kfk_lastBackup',JSON.stringify(lastBackup));localStorage.setItem('kfk_bin',JSON.stringify(bin));localStorage.setItem('kfk_offers',JSON.stringify(offers));
+  localStorage.setItem('kfk_visits',JSON.stringify(visits));localStorage.setItem('kfk_att',JSON.stringify(att));localStorage.setItem('kfk_ta',JSON.stringify(ta));localStorage.setItem('kfk_lastBackup',JSON.stringify(lastBackup));localStorage.setItem('kfk_bin',JSON.stringify(bin));localStorage.setItem('kfk_offers',JSON.stringify(offers));
  }catch(e){alert('Could not save data: storage may be full.')}
  cloudDirty();
 }
@@ -349,8 +350,13 @@ function orderCard(o){
  let paid=payments.filter(p=>p.orderId===o.id).reduce((a,p)=>a+p.amount,0);
  let st=o.status||'Confirmed';
  let nxt=ORDER_STATUSES[(ORDER_STATUSES.indexOf(st)+1)%ORDER_STATUSES.length];
+ let stCls=st==='Delivered'?'ok':(st==='Pending'?'warn':'info');
+ let meta=[roadName(oroad(o)),fmtDate(o.date)];
+ if(o.no)meta.push('#'+o.no);if(o.address)meta.push(o.address);meta.push(o.items.length+' items');
+ if(o.discount)meta.push('Disc '+(o.discPct?o.discPct+'% ':'')+money(o.discount));
+ if(paid)meta.push('Paid '+money(paid));
  return `<div class="orderrow"><div class="itemtop"><b>${esc(o.shop)}</b><strong>${money(o.total)}</strong></div>
- <div class="muted"><span class="chip">${esc(roadName(oroad(o)))}</span><span class="chip st-${st}">${esc(st)}</span>${fmtDate(o.date)}${o.no?' · #'+esc(o.no):''}${o.address?' · '+esc(o.address):''} · ${o.items.length} items${o.discount?' · Discount '+(o.discPct?o.discPct+'% ':'')+money(o.discount):''}${paid?' · Paid '+money(paid):''}</div>
+ <div class="sfa-meta"><span class="sfa-st ${stCls}">${esc(st)}</span> · ${meta.map(esc).join(' · ')}</div>
  <details><summary>View order items</summary>${o.items.map(i=>`<div class="muted">${esc(i.name)}${i.type!=='sale'?' ('+(i.type==='free'?'Free':'Return')+')':''} — ${i.qty} × ${money(i.price)} = ${money(i.total)}</div>`).join('')}${o.note?`<div class="muted">Note: ${esc(o.note)}</div>`:''}</details>
  <div class="actions bill-actions" style="margin-top:8px"><button class="secondary" onclick="cycleOrderStatus(${o.id})">→ ${nxt}</button><button class="secondary" onclick="editOrder(${o.id})">Edit</button><button class="secondary" onclick="shareBillImage(${o.id})">Bill</button><button class="secondary" onclick="shareBillText(${o.id})">WhatsApp</button><button class="danger" onclick="delOrder(${o.id})">Del</button></div></div>`;
 }
@@ -516,7 +522,13 @@ function renderShopList(){
  $('shopTotal').textContent=`(Total ${shops.length})`;
  let counts=roads.map((rd,i)=>`${esc(rd.name)}: ${shops.filter(s=>sroad(s)===i).length}`);let un=shops.filter(s=>sroad(s)<0).length;if(un)counts.push('No road set: '+un);
  $('roadCounts').innerHTML=counts.join(' · ');
- $('shopList').innerHTML=rows.length?rows.map(({s,i})=>{let b=bal[lc(s.name)]||0;return `<div class="orderrow"><div><span class="chip">${esc(roadName(sroad(s)))}</span><b>${esc(s.name)}</b>${b>0?` <span class="chip due">Due ${money(b)}</span>`:''}${s.type?` <span class="chip gray">${esc(s.type)}</span>`:''}${freezerBadge(s.freezer)}</div><div class="muted">${esc(s.address)} ${s.phone?' · '+esc(s.phone):''}${s.lat!=null?' · '+mapLink(s):''}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="editShop(${i})">Edit</button><button class="danger" onclick="delShop(${i})">Delete</button></div></div>`}).join(''):'<div class="empty">No shops</div>';
+ $('shopList').innerHTML=rows.length?rows.map(({s,i})=>{
+  let b=bal[lc(s.name)]||0,m=[roadName(sroad(s))];
+  if(s.type)m.push(s.type);
+  if(s.freezer)m.push(s.freezer==='Company'?'❄️ Company Freezer':s.freezer==='Own'?'🧊 Own Freezer':s.freezer==='Service'?'⚠ Freezer Service':'No Freezer');
+  let sub=[];if(s.address)sub.push(esc(s.address));if(s.phone)sub.push(esc(s.phone));if(s.lat!=null)sub.push(mapLink(s));
+  return `<div class="orderrow"><div class="itemtop"><b>${esc(s.name)}</b>${b>0?`<span class="sfa-st due">Due ${money(b)}</span>`:''}</div><div class="sfa-meta">${m.map(esc).join(' · ')}</div><div class="sfa-meta">${sub.join(' · ')||'No address'}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="editShop(${i})">Edit</button><button class="danger" onclick="delShop(${i})">Delete</button></div></div>`;
+ }).join(''):'<div class="empty">No shops</div>';
 }
 function renderRoadSettings(){
  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#roadSettings'))return;
@@ -565,22 +577,59 @@ function renderProducts(){
  $('prodTotal').textContent=`(${products.length})`;
  $('productList').innerHTML=rows.length?rows.map(({p,i})=>`<div class="orderrow"><div class="pl"><b>${esc(p.name)}</b><span class="chip">${esc(CATS[p.cat]||'Other')}</span></div><div class="muted">Trade ${money(p.trade)} · MRP ${money(p.mrp)}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="editProd(${i})">Edit</button><button class="danger" onclick="delProd(${i})">Delete</button></div></div>`).join(''):'<div class="empty">No products</div>';
 }
-/* ---------- route checklist ---------- */
+/* ---------- route checklist (Sokrio PJP + Geofence) ---------- */
 const vkey=(d,name)=>d+'|'+lc(name);
 const NO_ORDER_REASONS=['Stock Full (স্টক আছে)','Owner Absent (মালিক নেই)','Freezer Problem (ফ্রিজার সমস্যা)','Cash / Credit Issue (বাকি সমস্যা)','Price / Offer Issue (দাম/অফার)','Competitor Stock (অন্য ব্র্যান্ড)','Other (অন্যান্য)'];
-let routeFilter='all';
+let routeFilter='all',routeNear=false,userPos=null;
 function visitObj(v){if(!v)return null;return typeof v==='string'?{s:v}:v;}
 function visitStatus(v){let o=visitObj(v);return o?o.s||'':'';}
+function geoDistMeters(a1,o1,a2,o2){
+ const R=6371000,r=x=>x*Math.PI/180,dA=r(a2-a1),dO=r(o2-o1);
+ const s=Math.sin(dA/2)**2+Math.cos(r(a1))*Math.cos(r(a2))*Math.sin(dO/2)**2;
+ return Math.round(R*2*Math.atan2(Math.sqrt(s),Math.sqrt(1-s)));
+}
+function fmtDist(m){return m==null?'':(m<1000?m+'m':(m/1000).toFixed(1)+'km');}
+function renderPjpStrip(d){
+ let el=$('routePjp');if(!el)return;
+ let dow=new Date((d||today())+'T12:00:00').getDay();
+ el.innerHTML=DAYS_S.map((lb,k)=>{
+  let ri=roads.findIndex(r=>r.days.includes(String(k)));
+  let rname=ri>=0?roads[ri].name:'';
+  return `<button type="button" class="${k===dow?'on':''}" onclick="pickPjpDay(${k})">${lb}${rname?' · '+esc(rname):''}</button>`;
+ }).join('');
+}
+window.pickPjpDay=k=>{
+ let cur=new Date(($('routeDate').value||today())+'T12:00:00');
+ let diff=k-cur.getDay();cur.setDate(cur.getDate()+diff);
+ $('routeDate').value=dayStr(cur);
+ let ri=roads.findIndex(r=>r.days.includes(String(k)));
+ if(ri>=0)$('routeRoad').value=String(ri);
+ renderRoute();
+};
+async function toggleNearestRoute(){
+ let btn=$('routeNearBtn');
+ if(routeNear){routeNear=false;if(btn)btn.classList.remove('on');renderRoute();return;}
+ if(btn){btn.disabled=true;btn.textContent='📍 GPS...';}
+ let pos=await getPos();
+ if(btn){btn.disabled=false;btn.textContent='📍 Nearest';}
+ if(!pos){toast('Enable GPS to sort by nearest outlet');return;}
+ userPos=pos;routeNear=true;if(btn)btn.classList.add('on');renderRoute();
+ toast('Sorted by nearest outlets');
+}
 function renderRoute(){
  let d=$('routeDate').value,r=Number($('routeRoad').value);
- let list=shops.map((s,i)=>({s,i})).filter(x=>sroad(x.s)===r).sort((a,b)=>a.s.name.localeCompare(b.s.name));
+ renderPjpStrip(d);
+ let list=shops.map((s,i)=>({s,i,dist:(userPos&&s.lat!=null)?geoDistMeters(userPos.lat,userPos.lng,s.lat,s.lng):null}));
+ list=list.filter(x=>sroad(x.s)===r);
+ if(routeNear&&userPos)list.sort((a,b)=>(a.dist==null?1e9:a.dist)-(b.dist==null?1e9:b.dist)||a.s.name.localeCompare(b.s.name));
+ else list.sort((a,b)=>a.s.name.localeCompare(b.s.name));
  let cnt={ok:0,closed:0,no:0,pend:0},roadSales=0;
- let rows=list.map(({s,i})=>{
+ let rows=list.map(({s,i,dist})=>{
   let os=orders.filter(o=>o.date===d&&lc(o.shop)===lc(s.name)),vo=visitObj(visits[vkey(d,s.name)]),vs=vo?vo.s:'';
   let st=os.length?'ok':(vs==='closed'?'closed':(vs==='no'?'no':'pend'));
   cnt[st]++;
   let ordSum=os.reduce((a,o)=>a+o.total,0);roadSales+=ordSum;
-  return{s,i,os,vo,vs,st,ordSum};
+  return{s,i,os,vo,vs,st,ordSum,dist};
  });
  let done=cnt.ok+cnt.closed+cnt.no,tot=list.length,strike=tot?Math.round(cnt.ok/tot*100):0;
  if($('routeKpis'))$('routeKpis').innerHTML=`<div class="sfa-kpi"><small>Strike Rate</small><b>${strike}%</b><em>${cnt.ok}/${tot} ordered</em></div><div class="sfa-kpi"><small>Visited</small><b>${done}/${tot}</b><em>${cnt.pend} pending</em></div><div class="sfa-kpi"><small>Road Sales</small><b>${money(roadSales)}</b><em>${cnt.no} no-order</em></div>`;
@@ -594,23 +643,31 @@ function renderRoute(){
   if(routeFilter==='miss')return x.st==='no'||x.st==='closed';
   return true;
  });
- let html=shown.map(({s,i,vo,st,ordSum})=>{
-  let chip=st==='ok'?`<span class="chip ok">Ordered ${money(ordSum)}</span>`:st==='closed'?'<span class="chip due">Shop closed</span>':st==='no'?`<span class="chip warn">No order${vo&&vo.r?' · '+esc(vo.r.split(' (')[0]):''}</span>`:(vo&&vo.s==='in'?`<span class="chip ok">Checked in ${tm(vo.t)}</span>`:'<span class="chip gray">Pending</span>');
+ let html=shown.map(({s,i,vo,st,ordSum,dist})=>{
+  let stLabel=st==='ok'?`<span class="sfa-st ok">Ordered ${money(ordSum)}</span>`:st==='closed'?'<span class="sfa-st due">Shop closed</span>':st==='no'?`<span class="sfa-st warn">No order${vo&&vo.r?' · '+esc(vo.r.split(' (')[0]):''}</span>`:(vo&&vo.s==='in'?`<span class="sfa-st ok">Checked in ${tm(vo.t)}</span>`:'<span class="sfa-st gray">Pending</span>');
   let last=!ordSum?lastOrderOf(s.name):null;
-  let meta=[];if(s.address)meta.push(esc(s.address));if(s.type)meta.push(esc(s.type));if(vo&&vo.t)meta.push('✔ '+tm(vo.t));if(s.lat!=null)meta.push(mapLink(s));
-  return `<div class="orderrow"><div class="itemtop"><b>${esc(s.name)}</b>${chip}</div><div class="muted">${meta.join(' · ')||'No address'}${s.freezer?' '+freezerBadge(s.freezer):''}</div>${vo&&vo.note?`<div class="muted">Note: ${esc(vo.note)}</div>`:''}<div class="srow"><button class="mini ${st==='ok'?'on-ok':''}" onclick="takeOrder(${i})">${st==='ok'?'+ Another':'Take order'}</button>${last?`<button class="mini" onclick="routeQuickRepeat(${i})">↻ Repeat</button>`:''}${st==='ok'?'':`<button class="mini ${vo&&vo.s==='in'?'on-ok':''}" onclick="routeCheckIn(${i})">📍 In</button><button class="mini ${st==='closed'?'on-closed':''}" onclick="setVisit(${i},'closed')">Closed</button><button class="mini ${st==='no'?'on-no':''}" onclick="openNoOrderModal(${i})">No order</button>${vo?`<button class="mini" onclick="setVisit(${i},'')">Clear</button>`:''}`}</div></div>`;
+  let meta=[];
+  if(s.address)meta.push(esc(s.address));
+  if(s.type)meta.push(esc(s.type));
+  if(s.freezer)meta.push(s.freezer==='Company'?'❄️ Co. Freezer':s.freezer==='Own'?'🧊 Own Freezer':s.freezer==='Service'?'⚠ Freezer Service':'No Freezer');
+  if(dist!=null)meta.push(`<span class="sfa-dist ${dist<=100?'ok':'warn'}">${fmtDist(dist)} away</span>`);
+  if(vo&&vo.dist!=null)meta.push(`<span class="sfa-dist ${vo.dist<=100?'ok':'warn'}">${vo.dist<=100?'✔ In range':'⚠ '+fmtDist(vo.dist)}</span>`);
+  if(vo&&vo.t)meta.push('✔ '+tm(vo.t));
+  if(s.lat!=null)meta.push(mapLink(s));
+  return `<div class="orderrow"><div class="itemtop"><b>${esc(s.name)}</b>${stLabel}</div><div class="sfa-meta">${meta.join(' · ')||'No address'}</div>${vo&&vo.note?`<div class="sfa-meta">Note: ${esc(vo.note)}</div>`:''}<div class="srow"><button class="mini ${st==='ok'?'on-ok':''}" onclick="takeOrder(${i})">${st==='ok'?'+ Another':'Take order'}</button>${last?`<button class="mini" onclick="routeQuickRepeat(${i})">↻ Repeat</button>`:''}<button class="mini" onclick="openAuditModal(${i})">🧊 Audit</button>${st==='ok'?'':`<button class="mini ${vo&&vo.s==='in'?'on-ok':''}" onclick="routeCheckIn(${i})">📍 In</button><button class="mini ${st==='closed'?'on-closed':''}" onclick="setVisit(${i},'closed')">Closed</button><button class="mini ${st==='no'?'on-no':''}" onclick="openNoOrderModal(${i})">No order</button>${vo?`<button class="mini" onclick="setVisit(${i},'')">Clear</button>`:''}`}</div></div>`;
  }).join('');
  $('routeList').innerHTML=shown.length?html:`<div class="empty">${list.length?'No shops in this filter':'No shops on this road yet'}</div>`;
  $('routeSummary').innerHTML=`<b>${done}/${tot}</b> visited · Ordered ${cnt.ok} · Closed ${cnt.closed} · No order ${cnt.no} · Pending ${cnt.pend}`;
  $('routeBar').style.width=(tot?Math.round(done/tot*100):0)+'%';
 }
 window.setRouteFilter=f=>{routeFilter=f;renderRoute();};
-window.setVisit=(i,st,reason,note,pos)=>{
+window.setVisit=(i,st,reason,note,pos,dist)=>{
  let s=shops[i],k=vkey($('routeDate').value,s.name);
  if(!st){delete visits[k];}
  else{
   let o={s:st,t:new Date().toISOString()};
   if(reason)o.r=reason;if(note)o.note=note;if(pos&&pos.lat!=null){o.lat=pos.lat;o.lng=pos.lng;}
+  if(dist!=null)o.dist=dist;
   visits[k]=o;
  }
  save();renderRoute();renderHome();
@@ -619,9 +676,29 @@ window.routeCheckIn=async i=>{
  let s=shops[i];if(!s)return;
  toast('Checking in at '+s.name+'...');
  let pos=await getPos();
- if(pos&&s.lat==null){s.lat=pos.lat;s.lng=pos.lng;}
- setVisit(i,'in','','',pos);
- toast(pos?'Checked in with GPS at '+s.name:'Checked in at '+s.name+' (time saved)');
+ let dist=null;
+ if(pos){
+  userPos=pos;
+  if(s.lat!=null)dist=geoDistMeters(pos.lat,pos.lng,s.lat,s.lng);
+  else{s.lat=pos.lat;s.lng=pos.lng;dist=0;}
+ }
+ setVisit(i,'in','','',pos,dist);
+ if(dist!=null)toast(dist<=100?`Checked in ✔ (${dist}m from outlet)`:`Checked in ⚠ (${fmtDist(dist)} from outlet pin)`);
+ else toast('Checked in at '+s.name+' (time saved)');
+};
+window.openAuditModal=i=>{
+ let s=shops[i];if(!s)return;
+ showModal(`<h3>🧊 Outlet &amp; Freezer Audit</h3><p class="muted"><b>${esc(s.name)}</b></p>
+ <label>Freezer Asset Condition</label>
+ <select id="audFrz"><option value="">Not Set</option><option value="Company">Company Freezer (OK)</option><option value="Own">Own Freezer</option><option value="Service">⚠ Needs Freezer Service</option><option value="None">No Freezer</option></select>
+ <label>Outlet Type</label>
+ <select id="audType"><option value="">General / Grocery</option><option value="Super Shop">Super Shop</option><option value="Hotel / Restaurant">Hotel / Restaurant</option><option value="Bakery / Fast Food">Bakery / Fast Food</option><option value="Departmental">Departmental</option></select>
+ <div class="actions"><button class="primary" id="audSave" style="flex:1">Save Audit</button><button class="secondary" data-x>Cancel</button></div>`);
+ $('audFrz').value=s.freezer||'';$('audType').value=s.type||'';
+ $('audSave').onclick=()=>{
+  s.freezer=$('audFrz').value;s.type=$('audType').value;
+  save();let m=$('mdl');if(m)m.classList.remove('show');renderAll();toast('Outlet audit updated');
+ };
 };
 window.openNoOrderModal=i=>{
  let s=shops[i];if(!s)return;
@@ -633,7 +710,8 @@ window.openNoOrderModal=i=>{
   let note=($('noReasNote').value||'').trim();
   let m=$('mdl');if(m)m.classList.remove('show');
   let pos=await Promise.race([getPos(),new Promise(r=>setTimeout(()=>r(null),2500))]);
-  setVisit(i,'no',sel,note,pos);toast('Saved: '+sel.split(' (')[0]);
+  let dist=(pos&&s.lat!=null)?geoDistMeters(pos.lat,pos.lng,s.lat,s.lng):null;
+  setVisit(i,'no',sel,note,pos,dist);toast('Saved: '+sel.split(' (')[0]);
  };
 };
 window.takeOrder=i=>{
@@ -649,10 +727,26 @@ window.routeQuickRepeat=i=>{
  cart=last.items.filter(x=>x.type==='sale').map(x=>{let p=products.find(y=>lc(y.name)===lc(x.name));let price=p?p.trade:x.price;return{name:x.name,qty:x.qty,price,type:'sale',total:x.qty*price}});
  renderCart();showPage('new');toast('Last order loaded for '+s.name);
 };
-/* ---------- attendance & EOD report ---------- */
+/* ---------- attendance, TA/DA & EOD report ---------- */
 const tm=iso=>iso?new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'--:--';
 function getPos(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:0});});}
 function mapLink(x){return x&&x.lat!=null?`<a href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener">📍 Map</a>`:'<span class="muted">No location</span>';}
+function dayTaTotal(d){return ta.filter(x=>x.date===d).reduce((a,x)=>a+num(x.amt),0);}
+function addTa(){
+ let amt=num($('taAmt').value),type=$('taType').value,note=$('taNote').value.trim();
+ if(!(amt>0)){toast('Enter valid expense amount');return;}
+ ta.unshift({id:Date.now(),date:today(),type,amt,note});
+ save();$('taAmt').value='';$('taNote').value='';renderTa();toast('Expense saved: '+money(amt));
+}
+window.delTa=id=>{ta=ta.filter(x=>x.id!==id);save();renderTa();toast('Expense deleted');};
+function renderTa(){
+ let el=$('taList');if(!el)return;
+ let t=today(),mon=t.slice(0,7);
+ let mtot=ta.filter(x=>(x.date||'').slice(0,7)===mon).reduce((a,x)=>a+num(x.amt),0);
+ if($('taMonthTot'))$('taMonthTot').textContent='Month: '+money(mtot);
+ let list=ta.filter(x=>(x.date||'').slice(0,7)===mon).slice(0,20);
+ el.innerHTML=list.length?list.map(x=>`<div class="sfa-ta-row"><div><b>${esc(x.type)}</b><div class="sfa-meta">${fmtDate(x.date)}${x.note?' · '+esc(x.note):''}</div></div><div style="display:flex;align-items:center;gap:8px"><b>${money(x.amt)}</b><button type="button" class="danger" onclick="delTa(${x.id})">✕</button></div></div>`).join(''):'<div class="empty" style="padding:10px">No TA/DA expenses this month</div>';
+}
 function daySummary(d){
  let os=orders.filter(o=>o.date===d),sales=os.reduce((a,o)=>a+o.total,0),lines=os.reduce((a,o)=>a+o.items.filter(i=>i.type!=='free').length,0);
  let dow=String(new Date(d+'T12:00:00').getDay()),schedRoads=roads.map((r,i)=>r.days.includes(dow)?i:-1).filter(i=>i>=0);
@@ -663,7 +757,7 @@ function daySummary(d){
  let visited=new Set([...os.map(o=>lc(o.shop)),...Object.keys(visits).filter(k=>k.startsWith(d+'|')).map(k=>k.slice(d.length+1))]).size;
  let frozen=0,ice=0,ret=0,disc=0;
  os.forEach(o=>{disc+=o.discount;o.items.forEach(i=>{if(i.type==='return')ret+=-i.total;else if(i.type==='sale'){let p=products.find(x=>lc(x.name)===lc(i.name));if(p&&p.cat==='ice')ice+=i.total;else frozen+=i.total;}})});
- return{orders:os.length,shops:prod,visited,sched,no,closed,checked,reasons,sales,drop:os.length?Math.round(sales/os.length):0,lpc:os.length?(lines/os.length):0,strike:sched?Math.round(prod/sched*100):0,frozen,ice,ret,disc,collected:payments.filter(p=>p.date===d).reduce((a,p)=>a+p.amount,0)};
+ return{orders:os.length,shops:prod,visited,sched,no,closed,checked,reasons,sales,drop:os.length?Math.round(sales/os.length):0,lpc:os.length?(lines/os.length):0,strike:sched?Math.round(prod/sched*100):0,frozen,ice,ret,disc,ta:dayTaTotal(d),collected:payments.filter(p=>p.date===d).reduce((a,p)=>a+p.amount,0)};
 }
 function workHours(a){if(!a||!a.in||!a.out)return '';let m=Math.max(0,Math.round((new Date(a.out.t)-new Date(a.in.t))/60000));return Math.floor(m/60)+'h '+(m%60)+'m';}
 async function markAtt(kind){
@@ -698,6 +792,7 @@ function attText(d){
  if(s.disc)L.push(`Discount: ${money(s.disc)}`);
  if(s.ret)L.push(`Returns/Damage: ${money(s.ret)}`);
  if(!orderOnly())L.push(`Cash Collected: ${money(s.collected)}`);
+ if(s.ta)L.push(`TA/DA Expense: ${money(s.ta)}`);
  return L.filter((x,i)=>!(x===''&&i>0&&L[i-1]==='')).join('\n');
 }
 function shareAtt(d){d=typeof d==='string'?d:today();window.open('https://wa.me/?text='+encodeURIComponent(attText(d)),'_blank');}
@@ -714,13 +809,14 @@ function renderAtt(){
  $('attStatus').innerHTML=`<div class="row2"><span>Start Day</span><b>${a.in?tm(a.in.t):'Not started'}</b></div>${a.in?`<div class="muted">${mapLink(a.in)}</div>`:''}<div class="row2"><span>Close Day</span><b>${a.out?tm(a.out.t):'Not closed'}</b></div>${a.out?`<div class="muted">${mapLink(a.out)}</div>`:''}${workHours(a)?`<div class="row2"><span>Working time</span><b>${workHours(a)}</b></div>`:''}`;
  $('attStart').style.display=a.in?'none':'';$('attClose').textContent=a.out?'Update Close Day':'Close Day';$('attClose').style.display=a.in?'':'none';
  $('attSummary').innerHTML=`<div class="row2"><span>Orders today</span><b>${s.orders}</b></div><div class="row2"><span>Outlets (Ordered / Visited)</span><b>${s.shops} / ${s.visited}</b></div><div class="row2"><span>Strike Rate / Drop Size</span><b>${s.strike}% · ${money(s.drop)}</b></div><div class="row2"><span>Sales</span><b>${money(s.sales)}</b></div><div class="row2"><span>Collected</span><b>${money(s.collected)}</b></div>`;
+ renderTa();
  let ds=Object.keys(att).sort().reverse().slice(0,31);
- $('attList').innerHTML=ds.length?ds.map(k=>{let x=att[k];return `<div class="orderrow"><div class="itemtop"><b>${fmtDate(k)}</b><span class="chip ${x.out?'ok':'warn'}">${x.out?workHours(x)||'Closed':'Not closed'}</span></div><div class="muted">Start ${tm(x.in&&x.in.t)} ${x.in?mapLink(x.in):''} · Close ${tm(x.out&&x.out.t)} ${x.out?mapLink(x.out):''}</div><div class="srow"><button class="mini" onclick="showEodModal('${k}')">View EOD</button><button class="mini" onclick="shareAttDay('${k}')">WhatsApp</button></div></div>`}).join(''):'<div class="empty">No attendance yet</div>';
+ $('attList').innerHTML=ds.length?ds.map(k=>{let x=att[k];return `<div class="orderrow"><div class="itemtop"><b>${fmtDate(k)}</b><span class="sfa-st ${x.out?'ok':'warn'}">${x.out?workHours(x)||'Closed':'Not closed'}</span></div><div class="sfa-meta">Start ${tm(x.in&&x.in.t)} ${x.in?mapLink(x.in):''} · Close ${tm(x.out&&x.out.t)} ${x.out?mapLink(x.out):''}</div><div class="srow"><button class="mini" onclick="showEodModal('${k}')">View EOD</button><button class="mini" onclick="shareAttDay('${k}')">WhatsApp</button></div></div>`}).join(''):'<div class="empty">No attendance yet</div>';
  let da=$('dAtt');if(da)da.innerHTML=a.in?`🕘 Started ${tm(a.in.t)}${a.out?' · Closed '+tm(a.out.t):' · Day not closed yet'}`:'🕘 Day not started. Open Attendance and press Start Day.';
 }
 function csvAtt(){
- let rows=[['Date','Start Time','Start Lat','Start Lng','Close Time','Close Lat','Close Lng','Working Time','Orders','Sales','Collected']];
- Object.keys(att).sort().forEach(k=>{let x=att[k],s=daySummary(k);rows.push([k,tm(x.in&&x.in.t),x.in?x.in.lat:'',x.in?x.in.lng:'',tm(x.out&&x.out.t),x.out?x.out.lat:'',x.out?x.out.lng:'',workHours(x),s.orders,s.sales,s.collected])});
+ let rows=[['Date','Start Time','Start Lat','Start Lng','Close Time','Close Lat','Close Lng','Working Time','Orders','Sales','Collected','TA_DA']];
+ Object.keys(att).sort().forEach(k=>{let x=att[k],s=daySummary(k);rows.push([k,tm(x.in&&x.in.t),x.in?x.in.lat:'',x.in?x.in.lng:'',tm(x.out&&x.out.t),x.out?x.out.lat:'',x.out?x.out.lng:'',workHours(x),s.orders,s.sales,s.collected,s.ta])});
  download('KFK-attendance.csv',csvText(rows),'text/csv;charset=utf-8');
 }
 /* ---------- dues ---------- */
@@ -890,6 +986,8 @@ function init(){
  $('shopRoadFilter').onchange=renderShopList;$('shopSearch').oninput=renderShopList;
  $('productFilter').oninput=renderProducts;$('prodCatFilter').onchange=renderProducts;
  $('attStart').onclick=()=>markAtt('in');$('attClose').onclick=()=>markAtt('out');$('attShare').onclick=shareAtt;$('attCsv').onclick=csvAtt;$('csvLines').onclick=csvLines;$('csvShops').onclick=csvShops;
+ if($('taAddBtn'))$('taAddBtn').onclick=addTa;
+ if($('routeNearBtn'))$('routeNearBtn').onclick=toggleNearestRoute;
  if($('attEod'))$('attEod').onclick=()=>showEodModal(today());
  if($('routeChallanBtn'))$('routeChallanBtn').onclick=()=>showChallanModal($('routeDate').value,$('routeRoad').value);
  if($('ordChallanBtn'))$('ordChallanBtn').onclick=()=>showChallanModal($('filterDate').value,$('filterRoad').value);
@@ -1601,7 +1699,7 @@ function binEmpty(){
 }
 
 /* ================= Snapshot / restore ================= */
-function snapshot(){return{version:5,shops,orders,roads,profile,products,offers,payments,visits,att,stock,bin}}
+function snapshot(){return{version:6,shops,orders,roads,profile,products,offers,payments,visits,att,ta,stock,bin}}
 function applySnapshot(x,fromCloud){
  if(fromCloud)cloudSup++;
  try{
@@ -1610,7 +1708,9 @@ function applySnapshot(x,fromCloud){
   if(Array.isArray(x.offers))offers=x.offers;
   if(x.profile&&typeof x.profile==='object')profile=x.profile;
   if(Array.isArray(x.products)&&x.products.length)products=x.products;
-  att=(x.att&&typeof x.att==='object')?x.att:{};payments=Array.isArray(x.payments)?x.payments:[];visits=(x.visits&&typeof x.visits==='object')?x.visits:{};
+  att=(x.att&&typeof x.att==='object')?x.att:{};
+  ta=Array.isArray(x.ta)?x.ta:[];
+  payments=Array.isArray(x.payments)?x.payments:[];visits=(x.visits&&typeof x.visits==='object')?x.visits:{};
   bin=Array.isArray(x.bin)?x.bin:[];binPurge();
   stock=normStock(x.stock);saveStock();save();
  }finally{if(fromCloud)cloudSup--}
@@ -1619,10 +1719,10 @@ function mergeSnapshots(a,b){
  const un=(x,y,key)=>{let m=new Map();(y||[]).forEach(i=>m.set(key(i),i));(x||[]).forEach(i=>m.set(key(i),i));return[...m.values()]};
  const sa=a.stock||{},sb=b.stock||{};
  return{shops:un(a.shops,b.shops,s=>lc(s.name)),orders:un(a.orders,b.orders,o=>o.id),payments:un(a.payments,b.payments,p=>p.id),products:un(a.products,b.products,p=>lc(p.name)),
-  roads:(a.roads&&a.roads.length)?a.roads:b.roads,offers:(a.offers&&a.offers.length)?a.offers:(b.offers||[]),profile:Object.assign({},b.profile,a.profile),visits:Object.assign({},b.visits,a.visits),att:Object.assign({},b.att,a.att),
+  roads:(a.roads&&a.roads.length)?a.roads:b.roads,offers:(a.offers&&a.offers.length)?a.offers:(b.offers||[]),profile:Object.assign({},b.profile,a.profile),visits:Object.assign({},b.visits,a.visits),att:Object.assign({},b.att,a.att),ta:un(a.ta,b.ta,t=>t.id),
   stock:{ledger:un(sa.ledger,sb.ledger,e=>e.id),cfg:sa.cfg||sb.cfg},bin:un(a.bin,b.bin,x=>x.id)};
 }
-function hasUserData(){return !!(orders.length||shops.length||payments.length||stock.ledger.length||bin.length)}
+function hasUserData(){return !!(orders.length||shops.length||payments.length||stock.ledger.length||bin.length||ta.length)}
 
 /* ================= Google Drive sync (appDataFolder) ================= */
 const DRV='https://www.googleapis.com/drive/v3',UPL='https://www.googleapis.com/upload/drive/v3',FNAME='kfk-data.json',DSCOPE='https://www.googleapis.com/auth/drive.appdata';

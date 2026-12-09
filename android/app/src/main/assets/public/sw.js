@@ -81,13 +81,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "9335f3f0fce1abd4994734367535e3c4"
   }, {
     "url": "kfk.css",
-    "revision": "e2b60fc23db6980b2dd2a84f77e785f6"
+    "revision": "2a17c095aaab3759acc477a53b9b95d3"
   }, {
     "url": "kfk-app.js",
-    "revision": "55541b1f3e611b61645e931288cdb423"
+    "revision": "5a62f3478926837573d3400c0e11d6d2"
   }, {
     "url": "index.html",
-    "revision": "ae4755242296d998cd32dce95321be35"
+    "revision": "044807c5163db40f49d00f0634b960f9"
   }, {
     "url": "config.js",
     "revision": "5594a9c43f09f41e63640f6919adbd66"
@@ -335,45 +335,6 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/index-BNXnU2Uu.js",
     "revision": null
   }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-01-23-48-92_40deb401b9ffe8e1df2f1cc5ba480b12_cb75782d.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-01-19-57-39_40deb401b9ffe8e1df2f1cc5ba480b12_68306c9d.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-59-10-57_40deb401b9ffe8e1df2f1cc5ba480b12_433d5db8.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-57-13-83_40deb401b9ffe8e1df2f1cc5ba480b12_631ae5b4.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-55-23-28_40deb401b9ffe8e1df2f1cc5ba480b12_f1102a68.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-46-31-93_40deb401b9ffe8e1df2f1cc5ba480b12_1da08516.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-42-41-67_40deb401b9ffe8e1df2f1cc5ba480b12_cc293d8c.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-35-08-57_40deb401b9ffe8e1df2f1cc5ba480b12_0a7f1e19.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-30-55-08_40deb401b9ffe8e1df2f1cc5ba480b12_e0140dd7.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-12-21-14_40deb401b9ffe8e1df2f1cc5ba480b12_e9de2fa3.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-12-15-78_2898975216a37391cb4213ed0a22adce_d72437d2.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-08-00-04-30-19_40deb401b9ffe8e1df2f1cc5ba480b12_7f954822.jpg",
-    "revision": null
-  }, {
-    "url": "assets/aistudio/Screenshot_2026-12-07-20-56-55-63_5734e8eb49b4234b62f913f831715b0f_0b7dda68.jpg",
-    "revision": null
-  }, {
     "url": "catalog.js",
     "revision": "cbdab0c67419e9e31f35d94e96d3718a"
   }, {
@@ -381,10 +342,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "5594a9c43f09f41e63640f6919adbd66"
   }, {
     "url": "kfk-app.js",
-    "revision": "55541b1f3e611b61645e931288cdb423"
+    "revision": "5a62f3478926837573d3400c0e11d6d2"
   }, {
     "url": "kfk.css",
-    "revision": "e2b60fc23db6980b2dd2a84f77e785f6"
+    "revision": "2a17c095aaab3759acc477a53b9b95d3"
   }, {
     "url": "logo.jpg",
     "revision": "9335f3f0fce1abd4994734367535e3c4"
