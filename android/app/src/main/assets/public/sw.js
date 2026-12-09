@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
+define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -81,19 +81,19 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "9335f3f0fce1abd4994734367535e3c4"
   }, {
     "url": "kfk.css",
-    "revision": "7b618bb6121e7bb782102a763bbf7882"
+    "revision": "5fe7057a4d03df3ea1c452526c94a012"
   }, {
     "url": "kfk-sfa.js",
     "revision": "f88cbb235a42716d3944c06e9ac3958a"
   }, {
     "url": "kfk-pro.js",
-    "revision": "fdccbcbd207281802e8e39f2e695713b"
+    "revision": "f685f3f8467714c5bee5171850640495"
   }, {
     "url": "kfk-app.js",
-    "revision": "f0cd8c5c5c055900d8ec679fc2855d14"
+    "revision": "f8798ee7f2dd01cdfc0614eaaf4172ea"
   }, {
     "url": "index.html",
-    "revision": "d3011fc1db029ce4322fbe038ace9359"
+    "revision": "5b0be039fc93de8b5eca7a65d77163b2"
   }, {
     "url": "config.js",
     "revision": "6ed826da152e35439de501eadfd7e26a"
@@ -332,13 +332,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-BdwlSAY0.js",
+    "url": "assets/web-GixaHyL7.js",
     "revision": null
   }, {
-    "url": "assets/index-Bi6gpLrC.css",
+    "url": "assets/index-CjpPDj1E.js",
     "revision": null
   }, {
-    "url": "assets/index-BNXnU2Uu.js",
+    "url": "assets/index-CeTnqD-W.css",
     "revision": null
   }, {
     "url": "catalog.js",
@@ -348,16 +348,16 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "6ed826da152e35439de501eadfd7e26a"
   }, {
     "url": "kfk-app.js",
-    "revision": "f0cd8c5c5c055900d8ec679fc2855d14"
+    "revision": "f8798ee7f2dd01cdfc0614eaaf4172ea"
   }, {
     "url": "kfk-pro.js",
-    "revision": "fdccbcbd207281802e8e39f2e695713b"
+    "revision": "f685f3f8467714c5bee5171850640495"
   }, {
     "url": "kfk-sfa.js",
     "revision": "f88cbb235a42716d3944c06e9ac3958a"
   }, {
     "url": "kfk.css",
-    "revision": "7b618bb6121e7bb782102a763bbf7882"
+    "revision": "5fe7057a4d03df3ea1c452526c94a012"
   }, {
     "url": "logo.jpg",
     "revision": "9335f3f0fce1abd4994734367535e3c4"
@@ -379,69 +379,6 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
   }, {
     "url": "icons/icon-maskable-512.png",
     "revision": "2dd47fc8e6a591551b11d2e2ef6acb5d"
-  }, {
-    "url": "cat/ic/g04.webp",
-    "revision": "dec5e59b29cc2e2e3edce1eab588c747"
-  }, {
-    "url": "cat/ic/g05.webp",
-    "revision": "6498bb772a26a4c0ec054a6f82fa58fd"
-  }, {
-    "url": "cat/ic/g06.webp",
-    "revision": "ccc7620f39404e62218398ba2083f478"
-  }, {
-    "url": "cat/ic/g07.webp",
-    "revision": "43a0f3cfce21fbf45b44992c211aa4a5"
-  }, {
-    "url": "cat/ic/g08.webp",
-    "revision": "0877e0d4410d19cd5584d24f2707c901"
-  }, {
-    "url": "cat/ic/g09.webp",
-    "revision": "b336f6ada4141c39717b18f8ca1f0990"
-  }, {
-    "url": "cat/ic/g10.webp",
-    "revision": "9cfa9fedf2e480881de5b71cf90174ab"
-  }, {
-    "url": "cat/ic/g11.webp",
-    "revision": "4166af921539f2fdc0323b14f10113be"
-  }, {
-    "url": "cat/ic/g12.webp",
-    "revision": "91014e4d51e1911d417f1520b0db7240"
-  }, {
-    "url": "cat/ic/g14.webp",
-    "revision": "4236743453d2c391b2f8c8f677b6699d"
-  }, {
-    "url": "cat/ic/g15.webp",
-    "revision": "9fe85d92fb5cd7b20538bc52953bed0f"
-  }, {
-    "url": "cat/ic/g16.webp",
-    "revision": "f3fa19da3f64dd18f88454bdb37d0b33"
-  }, {
-    "url": "cat/ic/g17.webp",
-    "revision": "e401716216d7a5edc43e757665aaed7c"
-  }, {
-    "url": "cat/ic/g18.webp",
-    "revision": "45472293348dfd7a754389d19831648d"
-  }, {
-    "url": "cat/ic/g19.webp",
-    "revision": "bc80764162ec5fbb6613eef2bd491e73"
-  }, {
-    "url": "cat/ic/g20.webp",
-    "revision": "5d155b57b9adc55d9c33a762c88e29c0"
-  }, {
-    "url": "cat/ic/g21.webp",
-    "revision": "c01c7550082090333db19c1d1d024673"
-  }, {
-    "url": "cat/ic/g22.webp",
-    "revision": "6cd0d26f26624572168c02e538679883"
-  }, {
-    "url": "cat/ic/g23.webp",
-    "revision": "188c4789d8e09a5251d5428c33530fec"
-  }, {
-    "url": "cat/ic/g24.webp",
-    "revision": "5586f828e2ff52b0fca691000cb50523"
-  }, {
-    "url": "cat/ic/g25.webp",
-    "revision": "39294ab94f780a0503186ddd4d44a276"
   }, {
     "url": "cat/fz/p05.webp",
     "revision": "f5d6162b53af4ad928954e684f18791a"
@@ -590,11 +527,75 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "cat/fz/p58.webp",
     "revision": "fd18dd352ee57e72d9e5709c529b7806"
   }, {
+    "url": "cat/ic/g04.webp",
+    "revision": "dec5e59b29cc2e2e3edce1eab588c747"
+  }, {
+    "url": "cat/ic/g05.webp",
+    "revision": "6498bb772a26a4c0ec054a6f82fa58fd"
+  }, {
+    "url": "cat/ic/g06.webp",
+    "revision": "ccc7620f39404e62218398ba2083f478"
+  }, {
+    "url": "cat/ic/g07.webp",
+    "revision": "43a0f3cfce21fbf45b44992c211aa4a5"
+  }, {
+    "url": "cat/ic/g08.webp",
+    "revision": "0877e0d4410d19cd5584d24f2707c901"
+  }, {
+    "url": "cat/ic/g09.webp",
+    "revision": "b336f6ada4141c39717b18f8ca1f0990"
+  }, {
+    "url": "cat/ic/g10.webp",
+    "revision": "9cfa9fedf2e480881de5b71cf90174ab"
+  }, {
+    "url": "cat/ic/g11.webp",
+    "revision": "4166af921539f2fdc0323b14f10113be"
+  }, {
+    "url": "cat/ic/g12.webp",
+    "revision": "91014e4d51e1911d417f1520b0db7240"
+  }, {
+    "url": "cat/ic/g14.webp",
+    "revision": "4236743453d2c391b2f8c8f677b6699d"
+  }, {
+    "url": "cat/ic/g15.webp",
+    "revision": "9fe85d92fb5cd7b20538bc52953bed0f"
+  }, {
+    "url": "cat/ic/g16.webp",
+    "revision": "f3fa19da3f64dd18f88454bdb37d0b33"
+  }, {
+    "url": "cat/ic/g17.webp",
+    "revision": "e401716216d7a5edc43e757665aaed7c"
+  }, {
+    "url": "cat/ic/g18.webp",
+    "revision": "45472293348dfd7a754389d19831648d"
+  }, {
+    "url": "cat/ic/g19.webp",
+    "revision": "bc80764162ec5fbb6613eef2bd491e73"
+  }, {
+    "url": "cat/ic/g20.webp",
+    "revision": "5d155b57b9adc55d9c33a762c88e29c0"
+  }, {
+    "url": "cat/ic/g21.webp",
+    "revision": "c01c7550082090333db19c1d1d024673"
+  }, {
+    "url": "cat/ic/g22.webp",
+    "revision": "6cd0d26f26624572168c02e538679883"
+  }, {
+    "url": "cat/ic/g23.webp",
+    "revision": "188c4789d8e09a5251d5428c33530fec"
+  }, {
+    "url": "cat/ic/g24.webp",
+    "revision": "5586f828e2ff52b0fca691000cb50523"
+  }, {
+    "url": "cat/ic/g25.webp",
+    "revision": "39294ab94f780a0503186ddd4d44a276"
+  }, {
     "url": "manifest.webmanifest",
     "revision": "538c571ea45b0196af3c63411eaa4fae"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html")));
+  workbox.registerRoute(/\/version\.json(?:\?.*)?$/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-cache",
     plugins: [new workbox.ExpirationPlugin({

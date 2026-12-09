@@ -5,13 +5,33 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
+declare const __KFK_BUILD_ID__: string;
+declare const __KFK_BUILD_TIME__: string;
+
 declare global {
   interface Window {
     __kfkShowPage?: (page: string) => void;
     __kfkToggleMenu?: (open?: boolean) => void;
     __kfkCurrentPage?: () => string;
+    __kfkBuildInfo?: {
+      buildId: string;
+      builtAt: string;
+      isNative: boolean;
+    };
+    __kfkSwReg?: ServiceWorkerRegistration;
+    __kfkShowUpdateBar?: (info?: {
+      buildId?: string;
+      builtAt?: string;
+      swReady?: boolean;
+    }) => void;
   }
 }
+
+window.__kfkBuildInfo = {
+  buildId: typeof __KFK_BUILD_ID__ !== 'undefined' ? __KFK_BUILD_ID__ : 'dev',
+  builtAt: typeof __KFK_BUILD_TIME__ !== 'undefined' ? __KFK_BUILD_TIME__ : '',
+  isNative: Capacitor.isNativePlatform(),
+};
 
 if (Capacitor.isNativePlatform()) {
   CapacitorApp.addListener('backButton', () => {
@@ -48,7 +68,26 @@ if (Capacitor.isNativePlatform()) {
     CapacitorApp.exitApp();
   });
 } else {
-  registerSW({immediate: true});
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, reg) {
+      if (reg) {
+        window.__kfkSwReg = reg;
+      }
+    },
+    onNeedRefresh() {
+      window.__kfkShowUpdateBar?.({swReady: true});
+    },
+  });
+  if ('serviceWorker' in navigator) {
+    let hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadCtrl) {
+        window.__kfkShowUpdateBar?.({swReady: true});
+      }
+      hadCtrl = true;
+    });
+  }
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

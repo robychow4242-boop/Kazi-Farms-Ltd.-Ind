@@ -24,6 +24,7 @@
 <header><button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><div class="ht"><h1 id="pageTitle">Home</h1><p>Order Manager</p></div><button id="langBtn" type="button" class="sfa-lang-btn" aria-label="Language">বাংলা</button><button id="shareApp" aria-label="Share app"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg></button></header>
 <nav id="menu"></nav><div id="backdrop"></div>
 <main>
+<div id="updBanner" class="sfa-upd-bar" style="display:none"></div>
 <div id="bkBanner" class="banner" style="display:none"></div>
 
 <section id="home" class="panel active"></section>
@@ -250,7 +251,7 @@
 <div class="grid"><div><label>Free quantity</label><input id="ofQty" type="number" min="1" step="1" placeholder="10"></div><div><label>Unit</label><select id="ofUnit"><option value="pc">Pieces</option><option value="ctn">Carton</option></select></div></div></div>
 <div id="ofDiscField" style="display:none"><label>Auto Discount (%)</label><input id="ofPct" type="number" min="0.5" max="100" step="any" placeholder="e.g. 5"></div>
 <div class="actions"><button class="primary" id="ofAdd">Add Promotion</button></div></div>
-<div class="card"><h2>Data &amp; Backup</h2><p class="muted" id="bkInfo"></p><div class="actions"><button class="primary" id="backup">Backup Data</button><label class="secondary" style="display:inline-block">Restore Backup<input type="file" id="restoreFile" accept=".json" hidden></label></div></div>
+<div class="card"><h2>Data &amp; Backup</h2><p class="muted" id="bkInfo"></p><div class="actions"><button class="primary" id="backup">Backup Data</button><label class="secondary" style="display:inline-block">Restore Backup<input type="file" id="restoreFile" accept=".json" hidden></label></div><div class="srow" style="margin-top:10px;justify-content:space-between;align-items:center"><span class="muted" id="appVerInfo"></span><button type="button" class="secondary sfa-sm-btn" id="chkUpdBtn">🔄 Check Update</button></div></div>
 <div class="card"><h2>Data Summary</h2><div class="muted" id="pStats"></div></div>
 </section>
 </main><footer>Data is stored in this device's browser. Please download a data backup regularly.</footer>
