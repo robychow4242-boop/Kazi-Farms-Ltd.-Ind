@@ -90,10 +90,10 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "revision": "f685f3f8467714c5bee5171850640495"
   }, {
     "url": "kfk-app.js",
-    "revision": "f8798ee7f2dd01cdfc0614eaaf4172ea"
+    "revision": "b53377ed6a3965b59b4381716303685e"
   }, {
     "url": "index.html",
-    "revision": "5b0be039fc93de8b5eca7a65d77163b2"
+    "revision": "54c00c9b84e89e1aac4ba9f404101491"
   }, {
     "url": "config.js",
     "revision": "6ed826da152e35439de501eadfd7e26a"
@@ -332,10 +332,10 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-GixaHyL7.js",
+    "url": "assets/web-BNGrxfrK.js",
     "revision": null
   }, {
-    "url": "assets/index-CjpPDj1E.js",
+    "url": "assets/index-SvHSLc9y.js",
     "revision": null
   }, {
     "url": "assets/index-CeTnqD-W.css",
@@ -348,7 +348,7 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "revision": "6ed826da152e35439de501eadfd7e26a"
   }, {
     "url": "kfk-app.js",
-    "revision": "f8798ee7f2dd01cdfc0614eaaf4172ea"
+    "revision": "b53377ed6a3965b59b4381716303685e"
   }, {
     "url": "kfk-pro.js",
     "revision": "f685f3f8467714c5bee5171850640495"
