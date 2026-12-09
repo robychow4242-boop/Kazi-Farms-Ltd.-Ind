@@ -2067,13 +2067,23 @@ async function cloudUpload(id){
  let rev=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  let payload=JSON.stringify({app:'kfk',v:1,rev,at:Date.now(),email:gUser().email,data:snapshot()});
  await cloudPut(id,rev,payload);
- syncMeta.rev=rev;syncMeta.dirty=false;syncMeta.at=Date.now();saveMeta();
+ syncMeta.rev=rev;syncMeta.dirty=false;syncMeta.at=Date.now();syncMeta.skipRev='';saveMeta();
 }
 async function cloudDownload(f){
  let j=await cloudGet(f.id);if(!j||!j.data)throw new Error('Cloud file is empty or damaged');
  applySnapshot(j.data,true);
- syncMeta.rev=(f.appProperties||{}).rev||j.rev||'';syncMeta.dirty=false;syncMeta.at=Date.now();saveMeta();
+ syncMeta.rev=(f.appProperties||{}).rev||j.rev||'';syncMeta.dirty=false;syncMeta.at=Date.now();syncMeta.skipRev='';saveMeta();
  resetOrderForm();renderAll();return j;
+}
+function cloudHasUnique(c){
+ c=c||{};
+ let oSet=new Set(orders.map(o=>o.id)),sSet=new Set(shops.map(s=>lc(s.name))),pSet=new Set(payments.map(p=>p.id)),lSet=new Set((stock&&stock.ledger||[]).map(e=>e.id));
+ (bin||[]).forEach(b=>{if(b.type==='order'&&b.data)oSet.add(b.data.id);if(b.type==='shop'&&b.data)sSet.add(lc(b.data.name));if(b.type==='payment'&&b.data)pSet.add(b.data.id);});
+ if((c.orders||[]).some(o=>!oSet.has(o.id)))return true;
+ if((c.shops||[]).some(s=>!sSet.has(lc(s.name))))return true;
+ if((c.payments||[]).some(p=>!pSet.has(p.id)))return true;
+ if(((c.stock&&c.stock.ledger)||[]).some(e=>!lSet.has(e.id)))return true;
+ return false;
 }
 function syncDlg(html,btns){
  return new Promise(res=>{
@@ -2082,11 +2092,12 @@ function syncDlg(html,btns){
   $('sdBox').querySelectorAll('.sd-btns button').forEach(b=>b.onclick=()=>{d.classList.remove('show');res(btns[Number(b.dataset.i)].v)});
  });
 }
-async function resolveConflict(f){
- let j=await cloudGet(f.id),c=j.data||{},when=j.at?new Date(j.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'earlier';
+async function resolveConflict(f,preloaded){
+ if($('syncDlg').classList.contains('show'))return false;
+ let j=preloaded||await cloudGet(f.id),c=j.data||{},when=j.at?new Date(j.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'earlier';
  let ch=await syncDlg(`<h3>Data found in Google Drive</h3><p>Your Drive copy (saved ${esc(when)}) has <b>${(c.orders||[]).length} orders</b> and <b>${(c.shops||[]).length} shops</b>.<br>This phone has <b>${orders.length} orders</b> and <b>${shops.length} shops</b>.</p><p>What should the app do?</p>`,
   [{t:'Merge both (recommended)',cls:'primary',v:'merge'},{t:'Use Drive data (replace this phone)',v:'cloud'},{t:'Keep this phone (replace Drive)',v:'local'},{t:'Cancel',cls:'lnk',v:'cancel'}]);
- if(ch==='cancel')return false;
+ if(ch==='cancel'){syncMeta.skipRev=(f.appProperties||{}).rev||'';saveMeta();return false;}
  if(ch==='cloud'){await cloudDownload(f);return true}
  if(ch==='merge'){applySnapshot(mergeSnapshots(snapshot(),c),true);resetOrderForm();renderAll()}
  await cloudUpload(f.id);return true;
@@ -2106,7 +2117,17 @@ async function cloudSync(mode){
    if(syncMeta.rev===crev){if(syncMeta.dirty)await cloudUpload(f.id)}
    else if(!hasUserData())await cloudDownload(f);
    else if(syncMeta.rev&&!syncMeta.dirty)await cloudDownload(f);
-   else if(!(await resolveConflict(f))){syncMeta.on=mode!=='connect'&&syncMeta.on;saveMeta();setSync(syncMeta.on?'need':'off','');syncBusy=false;return}
+   else{
+    let j=await cloudGet(f.id);
+    if(!j||!j.data||!cloudHasUnique(j.data)){
+     await cloudUpload(f.id);
+    }else if(mode==='auto'){
+     setSync('need','Drive has another copy. Tap Sync now in Profile if needed.');
+     syncBusy=false;return;
+    }else if(!(await resolveConflict(f,j))){
+     syncMeta.on=mode!=='connect'&&syncMeta.on;saveMeta();setSync(syncMeta.on?'need':'off','');syncBusy=false;return;
+    }
+   }
   }
   syncBusy=false;setSync('ok','');
   if(mode!=='auto')toast('Synced with Google Drive.');
