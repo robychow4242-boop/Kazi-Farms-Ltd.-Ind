@@ -1976,6 +1976,19 @@ function mergeSnapshots(a,b){
   stock:{ledger:un(sa.ledger,sb.ledger,e=>e.id),cfg:sa.cfg||sb.cfg},bin:un(a.bin,b.bin,x=>x.id)};
 }
 function hasUserData(){return !!(orders.length||shops.length||payments.length||stock.ledger.length||bin.length||ta.length)}
+function resetLocalUserData(){
+ cloudSup++;
+ try{
+  shops=[];orders=[];payments=[];visits={};profile={};lastBackup=null;att={};ta=[];offers=[];bin=[];
+  roads=fixRoads([]);
+  stock=normStock(null);
+  products=DEFAULT_PRODUCTS.map(p=>({name:p.name,trade:p.trade,mrp:p.mrp,cat:guessCat(p.name)}));
+  if(window.KFK_CATALOG){let have=new Set(products.map(p=>lc(p.name)));KFK_CATALOG.forEach(i=>{if(!have.has(lc(i.n))){products.push({name:i.n,trade:i.tr,mrp:i.m,cat:i.pc});have.add(lc(i.n))}});}
+  auth=null;
+  try{localStorage.removeItem('kfk_auth');localStorage.removeItem('kfk_cloudskip');localStorage.removeItem('kfk_catver');localStorage.removeItem('kfk_bio_id');}catch(e){}
+  saveStock();save();resetOrderForm();
+ }finally{cloudSup--}
+}
 
 /* ================= Google Drive sync (appDataFolder) ================= */
 const DRV='https://www.googleapis.com/drive/v3',UPL='https://www.googleapis.com/upload/drive/v3',FNAME='kfk-data.json',DSCOPE='https://www.googleapis.com/auth/drive.appdata';
@@ -2205,14 +2218,35 @@ function gAllowed(e){let l=(GCFG.allowedEmails||[]).map(x=>String(x).trim().toLo
 function jwtPayload(t){try{let b=String(t).split('.')[1].replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);return JSON.parse(decodeURIComponent(escape(atob(b))))}catch(e){return null}}
 function gUser(){return LS('kfk_google',null)}
 function updateMenuUser(){let m=$('mUser');if(!m)return;let g=gUser();m.textContent=g?(g.name||g.email):(auth&&auth.u)||'Menu'}
+async function onGoogleSignedIn(email,prevEmail){
+ let switched=prevEmail&&lc(prevEmail)!==lc(email);
+ let hasAny=hasUserData()||!!(profile&&(profile.name||profile.target))||offers.length>0;
+ if(switched&&hasAny){
+  let ch=await syncDlg(`<h3>Different Gmail account</h3><p>This phone still has saved data from <b>${esc(prevEmail)}</b>.<br>You logged in as <b>${esc(email)}</b>.</p><p>Start fresh so each Gmail keeps its own separate data?</p>`,
+   [{t:'Start fresh for this Gmail (recommended)',cls:'primary',v:'fresh'},{t:'Keep phone data here',v:'keep'}]);
+  if(ch==='fresh'){
+   resetLocalUserData();
+   syncMeta={on:false,rev:'',dirty:false,at:0,email:''};saveMeta();gTok=null;setSync('off','');
+   try{localStorage.setItem('kfk_owner_email',email)}catch(e){}
+   renderAll();
+   toast('Started fresh for '+email);
+   cloudOffer();
+   return;
+  }
+ }
+ try{localStorage.setItem('kfk_owner_email',email)}catch(e){}
+ cloudBoot();cloudOffer();
+}
 function handleGoogle(resp){
  let c=jwtPayload(resp&&resp.credential);
  if(!c||c.aud!==gId()||!/accounts\.google\.com$/.test(c.iss||'')||c.exp*1000<Date.now()-60000)return lockErr('Google sign-in failed. Please try again.');
  if(!c.email||c.email_verified===false)return lockErr('Your Google email is not verified.');
  if(!gAllowed(c.email))return lockErr(c.email+' is not allowed to use this app.');
+ let prevEmail='';try{prevEmail=localStorage.getItem('kfk_owner_email')||syncMeta.email||''}catch(e){}
+ gTok=null;
  try{localStorage.setItem('kfk_google',JSON.stringify({email:c.email,name:c.name||'',pic:c.picture||''}))}catch(e){}
  setIn(true,true);unlock();updateMenuUser();toast('Welcome, '+(c.given_name||c.email));
- cloudBoot();cloudOffer();
+ onGoogleSignedIn(c.email,prevEmail);
 }
 function loadGsi(cb){
  if(window.google&&google.accounts&&google.accounts.id)return cb(true);
@@ -2240,6 +2274,7 @@ bindLock();
 if(!isIn())showLock(gId()||auth?'login':'setup');else $('lock').classList.remove('show');
 
 init();
+if(gUser()&&!localStorage.getItem('kfk_owner_email'))try{localStorage.setItem('kfk_owner_email',gUser().email)}catch(e){}
 cloudBoot();if(isIn())cloudOffer();
 
 window.__kfkReady=true;window.__kfkShowPage=showPage;window.__kfkToggleMenu=toggleMenu;window.__kfkCurrentPage=()=>currentPage;
