@@ -23,7 +23,7 @@
     <link rel="stylesheet" crossorigin href="./assets/index-Bi6gpLrC.css">
   <link rel="manifest" href="./manifest.webmanifest"></head>
   <body>
-<header><button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><div class="ht"><h1 id="pageTitle">Home</h1><p>Order Manager</p></div><button id="shareApp" aria-label="Share app"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg></button></header>
+<header><button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><div class="ht"><h1 id="pageTitle">Home</h1><p>Order Manager</p></div><button id="langBtn" type="button" class="sfa-lang-btn" aria-label="Language">বাংলা</button><button id="shareApp" aria-label="Share app"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg></button></header>
 <nav id="menu"></nav><div id="backdrop"></div>
 <main>
 <div id="bkBanner" class="banner" style="display:none"></div>
@@ -204,6 +204,7 @@
 <div class="grid"><div><label>Freezer Asset</label><select id="sFreezer"><option value="">Not Set</option><option value="Company">Company Freezer</option><option value="Own">Own Freezer</option><option value="Service">Needs Service</option><option value="None">No Freezer</option></select></div><div><label>Asset ID / Size</label><input id="sAssetId" placeholder="e.g. KFK-300L-12"></div></div>
 <label>Shop Address</label><input id="sAddress" placeholder="Full outlet address">
 <label>Opening due (৳, optional)</label><input id="sOpening" type="number" step="any" placeholder="0">
+<div class="grid"><div><label>Credit Limit (৳, optional)</label><input id="sCreditLimit" type="number" min="0" step="any" placeholder="e.g. 15000"></div><div><label>Max Credit Days</label><input id="sCreditDays" type="number" min="0" step="1" placeholder="e.g. 15"></div></div>
 <div class="srow" style="margin-top:10px"><button class="secondary" id="sGpsBtn" type="button">📍 Pin GPS Location</button><span class="muted" id="sGpsInfo"></span></div>
 <div class="actions"><button class="primary" id="saveShop">Save Outlet</button><button class="secondary" id="cancelEdit" style="display:none">Cancel</button></div></div>
 <div class="card"><h2>Add Many Shops at Once</h2><p class="muted">Write one shop per line: <b>Name, Address, Mobile</b> (address and mobile are optional). Paste from Excel or notes.</p><label>Add to which road</label><select id="bulkRoad"></select><label>Shop list</label><textarea id="bulkText" placeholder="Rahim Store, Mirpur 10, 01712345678&#10;Karim Food, Kazipara"></textarea><button class="primary" id="bulkAdd" style="margin-top:10px">Add List</button></div>
@@ -237,7 +238,12 @@
 <div class="card"><h2>Security &amp; Permissions</h2>
 <div id="bioCard" style="margin-bottom:10px"></div>
 <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin-top:6px"><input type="checkbox" id="skipDayChk" style="width:auto;margin-top:3px"><span>Allow "Skip Day In" on Attendance<br><span class="muted" style="font-weight:400">Permits recording orders/visits when Day In is skipped with an exception reason.</span></span></label>
+<label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin-top:10px"><input type="checkbox" id="creditBlockChk" style="width:auto;margin-top:3px"><span>Block orders exceeding Credit Limit / Days<br><span class="muted" style="font-weight:400">Prevents saving an order when an outlet is over its credit limit or due days.</span></span></label>
 <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin-top:10px"><input type="checkbox" id="orderOnlyChk" style="width:auto;margin-top:3px"><span>Order-only mode (hide Dues &amp; Collection)<br><span class="muted" style="font-weight:400">Enable only if a separate DSR collects all payments.</span></span></label></div>
+<div class="card" id="posLangCard"><h2>Language &amp; Thermal Printer</h2>
+<div class="grid"><div><label>App Language</label><select id="pLang"><option value="en">English</option><option value="bn">বাংলা (Bangla)</option></select></div><div><label>Thermal Paper Width</label><select id="pPrintWidth"><option value="58">58mm (2 inch POS)</option><option value="80">80mm (3 inch POS)</option></select></div></div>
+<div class="actions"><button class="secondary" id="btPairBtn" type="button" style="flex:1">🔵 Pair Bluetooth Printer</button><button class="secondary" id="btTestBtn" type="button">🖨️ Test Print</button></div>
+<p class="muted" id="btPrintInfo" style="margin-top:8px">Supports 58mm/80mm BLE thermal printers &amp; PDF invoice printing.</p></div>
 <div class="card" id="syncCard" style="display:none"></div>
 <div class="card"><h2>Promotions &amp; Trade Offers</h2><p class="muted">Create free-item schemes or automatic percentage trade discounts. Performance is tracked automatically.</p><div id="offerList"></div>
 <div class="grid"><div><label>Promotion Type</label><select id="ofType"><option value="gift">Free Gift Offer</option><option value="disc">Auto Trade Discount (%)</option></select></div><div><label>Spend at least (৳)</label><input id="ofMin" type="number" min="1" step="any" placeholder="5000"></div></div>
@@ -258,8 +264,10 @@
 <div id="syncDlg"><div class="sdbox" id="sdBox"></div></div>
 <div id="stkSheet"><div class="bg" id="stkBg"></div><div class="sp" id="stkPanel"><div id="stkBody"></div></div></div>
 
+    <div id="kfkPrintArea" aria-hidden="true"></div>
     <div id="root"></div>
     <script src="./kfk-app.js" defer></script>
     <script src="./kfk-sfa.js" defer></script>
+    <script src="./kfk-pro.js" defer></script>
   </body>
 </html>

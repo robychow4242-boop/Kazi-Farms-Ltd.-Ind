@@ -104,6 +104,7 @@ window.openOutlet360=i=>{
  showModal(`<div class="itemtop"><h3>🏪 ${esc(s.name)}</h3><span class="sfa-st ${bal>0?'due':'ok'}">${bal>0?'Due '+money(bal):(bal<0?'Adv '+money(-bal):'Clear')}</span></div>
  <div class="sfa-meta">${esc(roadName(sroad(s)))}${s.seq?' · Seq #'+s.seq:''}${s.cat?' · '+esc(s.cat):''}${s.type?' · '+esc(s.type):''}</div>
  <div class="sfa-meta">${s.owner?'Owner: <b>'+esc(s.owner)+'</b> · ':''}${s.phone?esc(s.phone)+' · ':''}${esc(s.address||'No address')}</div>
+ ${window.creditBadgeHtml?`<div class="srow" style="margin:6px 0">${creditBadgeHtml(s.name,0)}</div>`:''}
  ${s.freezer?`<div class="sfa-meta">❄️ Asset: <b>${esc(s.freezer)}</b>${s.assetId?' ('+esc(s.assetId)+')':''}${s.auditDate?' · Audited '+fmtDate(s.auditDate):''}</div>`:''}
  <div class="sfa-kpis" style="margin:10px 0"><div class="sfa-kpi"><small>Orders</small><b>${os.length}</b><em>${money(totSales)}</em></div><div class="sfa-kpi"><small>Visits</small><b>${vs.length}</b><em>Logged</em></div><div class="sfa-kpi"><small>Payments</small><b>${ps.length}</b><em>${money(ps.reduce((a,p)=>a+p.amount,0))}</em></div></div>
  <div class="srow" style="margin-bottom:8px">

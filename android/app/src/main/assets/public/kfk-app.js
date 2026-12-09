@@ -191,7 +191,7 @@ const orderOnly=()=>profile.orderOnly===true;
 const geoRadius=()=>Math.max(20,num(profile.geoRadius)||100);
 const visitTarget=()=>Math.max(1,num(profile.visitTarget)||20);
 let ordType='secondary';
-function applyMode(){document.body.classList.toggle('orderonly',orderOnly());let c=$('orderOnlyChk');if(c)c.checked=orderOnly();let sk=$('skipDayChk');if(sk)sk.checked=profile.skipDayAllowed!==false;}
+function applyMode(){document.body.classList.toggle('orderonly',orderOnly());let c=$('orderOnlyChk');if(c)c.checked=orderOnly();let sk=$('skipDayChk');if(sk)sk.checked=profile.skipDayAllowed!==false;let cb=$('creditBlockChk');if(cb)cb.checked=profile.creditBlock===true;let pw=$('pPrintWidth');if(pw)pw.value=String(num(profile.printWidth)===80?80:58);let pl=$('pLang');if(pl&&window.getLang)pl.value=getLang();}
 /* ---------- product offers & trade promotions ---------- */
 const OF_SCOPE={all:'',ice:' on Ice Cream',frozen:' on Frozen'};
 function offerQty(o){return o.unit==='ctn'?o.qty*ppcOf(o.product):o.qty}
@@ -302,6 +302,7 @@ function renderShopInfo(){
  if(s){
   let b=balanceOf(s.name,editingId);
   h+=`<span class="dueonly chip ${b>0?'due':'ok'}">${b>0?'Due '+money(b):(b<0?'Advance '+money(-b):'No due')}</span>`;
+  if(window.creditBadgeHtml)h+=creditBadgeHtml(s.name,0,editingId);
   if(s.type)h+=`<span class="chip gray">${esc(s.type)}</span>`;
   h+=freezerBadge(s.freezer);
   if(s.lat!=null)h+=mapLink(s);
@@ -345,6 +346,7 @@ function saveOrder(){
  let t=orderTotals();
  if(t.disc>t.sub){alert('Discount cannot be more than the subtotal.');return}
  if(!stkSaveCheck())return;
+ if(window.creditSaveGuard&&!creditSaveGuard(name,t.total,t.paid,editingId))return;
  let road=Number($('orderRoad').value);
  let id=editingId||Date.now();
  let status=$('orderStatus')?$('orderStatus').value:'Confirmed';
@@ -400,7 +402,7 @@ function orderCard(o){
  return `<div class="orderrow"><div class="itemtop"><b>${esc(o.shop)}</b><strong>${money(o.total)}</strong></div>
  <div class="sfa-meta"><span class="sfa-st ${stCls}">${esc(st)}</span> · ${meta.map(esc).join(' · ')}</div>
  <details><summary>View order items</summary>${o.items.map(i=>`<div class="muted">${esc(i.name)}${i.type!=='sale'?' ('+(i.type==='free'?'Free':'Return'+(i.reason?' · '+esc(i.reason):''))+')':''} — ${i.qty} × ${money(i.price)} = ${money(i.total)}</div>`).join('')}${o.note?`<div class="muted">Note: ${esc(o.note)}</div>`:''}</details>
- <div class="actions bill-actions" style="margin-top:8px"><button class="secondary" onclick="cycleOrderStatus(${o.id})">→ ${nxt}</button><button class="secondary" onclick="editOrder(${o.id})">Edit</button><button class="secondary" onclick="shareBillImage(${o.id})">Bill</button><button class="secondary" onclick="shareBillText(${o.id})">WhatsApp</button><button class="danger" onclick="delOrder(${o.id})">Del</button></div></div>`;
+ <div class="actions bill-actions" style="margin-top:8px"><button class="secondary" onclick="cycleOrderStatus(${o.id})">→ ${nxt}</button><button class="secondary" onclick="openPrintModal(${o.id})">🖨️ Print</button><button class="secondary" onclick="editOrder(${o.id})">Edit</button><button class="secondary" onclick="shareBillImage(${o.id})">Bill</button><button class="secondary" onclick="shareBillText(${o.id})">WhatsApp</button><button class="danger" onclick="delOrder(${o.id})">Del</button></div></div>`;
 }
 function renderOrders(){
  let per=$('ordPeriod').value,d=$('filterDate').value,r=$('filterRoad').value,st=$('ordStatusFilter')?$('ordStatusFilter').value:'all',ot=$('ordTypeFilter')?$('ordTypeFilter').value:'all',q=lc($('ordSearch').value);
@@ -528,7 +530,7 @@ async function captureShopGps(){
 }
 function resetShopForm(){
  editShopIdx=-1;shopGps=null;
- ['sName','sOwner','sSeq','sAssetId','sAddress','sPhone','sOpening'].forEach(id=>{if($(id))$(id).value='';});
+ ['sName','sOwner','sSeq','sAssetId','sAddress','sPhone','sOpening','sCreditLimit','sCreditDays'].forEach(id=>{if($(id))$(id).value='';});
  if($('sCat'))$('sCat').value='Retail';
  if($('sType'))$('sType').value='';if($('sFreezer'))$('sFreezer').value='';
  showShopGpsInfo();
@@ -537,6 +539,8 @@ function resetShopForm(){
 function saveShop(){
  let name=$('sName').value.trim();if(!name){alert('Enter the shop name');return}
  let s={name,owner:$('sOwner')?$('sOwner').value.trim():'',address:$('sAddress').value.trim(),phone:$('sPhone').value.trim(),road:Number($('sRoad').value),opening:num($('sOpening').value)};
+ if($('sCreditLimit')&&num($('sCreditLimit').value)>0)s.creditLimit=num($('sCreditLimit').value);
+ if($('sCreditDays')&&num($('sCreditDays').value)>0)s.creditDays=Math.round(num($('sCreditDays').value));
  if($('sCat')&&$('sCat').value)s.cat=$('sCat').value;
  if($('sSeq')&&num($('sSeq').value)>0)s.seq=Math.round(num($('sSeq').value));
  if($('sType')&&$('sType').value)s.type=$('sType').value;
@@ -565,6 +569,7 @@ window.editShop=i=>{
  let s=shops[i];editShopIdx=i;
  setShopTab('add');
  $('sName').value=s.name;if($('sOwner'))$('sOwner').value=s.owner||'';$('sAddress').value=s.address||'';$('sPhone').value=s.phone||'';$('sOpening').value=s.opening||'';$('sRoad').value=String(sroad(s));
+ if($('sCreditLimit'))$('sCreditLimit').value=s.creditLimit||'';if($('sCreditDays'))$('sCreditDays').value=s.creditDays||'';
  if($('sCat'))$('sCat').value=s.cat||'Retail';if($('sSeq'))$('sSeq').value=s.seq||'';if($('sAssetId'))$('sAssetId').value=s.assetId||'';
  if($('sType'))$('sType').value=s.type||'';if($('sFreezer'))$('sFreezer').value=s.freezer||'';
  shopGps=s.lat!=null?{lat:s.lat,lng:s.lng}:null;showShopGpsInfo();
@@ -610,7 +615,9 @@ function renderShopList(){
   if(dist!=null)sub.push(`<span class="sfa-dist ${dist<=geoRadius()?'ok':'warn'}">${fmtDist(dist)} away</span>`);
   if(s.lat!=null)sub.push(mapLink(s));
   let cov=covSet.has(lc(s.name));
-  return `<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button>${b>0?`<span class="sfa-st due">Due ${money(b)}</span>`:(cov?'<span class="sfa-st ok">✔ Ordered</span>':'')}</div><div class="sfa-meta">${m.map(esc).join(' · ')}</div><div class="sfa-meta">${sub.join(' · ')||'No address'}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="openOutlet360(${i})">Details</button><button class="secondary" onclick="editShop(${i})">Edit</button><button class="danger" onclick="delShop(${i})">Delete</button></div></div>`;
+  let cr=window.checkCreditStatus?checkCreditStatus(s.name,0):null;
+  let crTag=(cr&&(cr.overLimit||cr.overAge))?`<span class="sfa-st due">⚠ ${cr.overLimit?'Over Limit':'Due '+cr.ageDays+'d'}</span>`:'';
+  return `<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button>${b>0?`<span class="sfa-st due">Due ${money(b)}</span>`:(cov?'<span class="sfa-st ok">✔ Ordered</span>':'')}</div><div class="sfa-meta">${m.map(esc).join(' · ')}${crTag?' · '+crTag:''}</div><div class="sfa-meta">${sub.join(' · ')||'No address'}</div><div class="actions" style="margin-top:6px"><button class="secondary" onclick="openOutlet360(${i})">Details</button><button class="secondary" onclick="editShop(${i})">Edit</button><button class="danger" onclick="delShop(${i})">Delete</button></div></div>`;
  }).join(''):'<div class="empty">No shops</div>';
 }
 function renderRoadSettings(){
@@ -1010,7 +1017,7 @@ function renderDues(){
  let tot=0,cnt=0;shops.forEach(s=>{let b=bal[lc(s.name)]||0;if(b>0.009){tot+=b;cnt++}});
  $('duesTotal').textContent=money(tot);$('duesCount').textContent=cnt;
  let rows=shops.map((s,i)=>({s,i,b:bal[lc(s.name)]||0})).filter(x=>Math.abs(x.b)>0.009&&(r==='all'||String(sroad(x.s))===r)&&(!q||lc(x.s.name).includes(q))).sort((a,b)=>b.b-a.b);
- $('dueList').innerHTML=rows.length?rows.map(({s,i,b})=>`<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button><strong style="color:${b>0?'#b42318':'#1f6e34'}">${b>0?money(b):'Adv '+money(-b)}</strong></div><div class="sfa-meta">${esc(roadName(sroad(s)))}${s.address?' · '+esc(s.address):''}</div><div class="srow"><button class="mini" onclick="collectFrom(${i})">Collect</button></div></div>`).join(''):'<div class="empty">No dues</div>';
+ $('dueList').innerHTML=rows.length?rows.map(({s,i,b})=>{let cb=window.creditBadgeHtml?creditBadgeHtml(s.name,0):'';return `<div class="orderrow"><div class="itemtop"><button type="button" class="sfa-link-name" onclick="openOutlet360(${i})">${esc(s.name)}</button><strong style="color:${b>0?'#b42318':'#1f6e34'}">${b>0?money(b):'Adv '+money(-b)}</strong></div><div class="sfa-meta">${esc(roadName(sroad(s)))}${s.address?' · '+esc(s.address):''}</div>${cb?`<div class="srow" style="margin-top:4px">${cb}</div>`:''}<div class="srow"><button class="mini" onclick="collectFrom(${i})">Collect</button></div></div>`;}).join(''):'<div class="empty">No dues</div>';
  let pl=payments.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id).slice(0,30);
  $('payList').innerHTML=pl.length?pl.map(p=>`<div class="orderrow"><div class="itemtop"><b>${esc(p.shop)}</b><strong style="color:#2d7a34">${money(p.amount)}</strong></div><div class="sfa-meta"><span class="sfa-st ${p.status==='Pending'?'warn':'ok'}" onclick="togglePayStatus(${p.id})">${esc(p.status||'Settled')}</span> · ${fmtDate(p.date)} · ${esc(p.method||'Cash')} · ${p.kind==='advance'?'Advance':'Due'}${p.note?' · '+esc(p.note):''}</div><div class="srow"><button class="danger" onclick="delPay(${p.id})">Delete</button></div></div>`).join(''):'<div class="empty">No payments yet</div>';
 }
@@ -1172,6 +1179,7 @@ function renderAll(){
  if(currentPage==='bin')renderBin();
  renderSyncCard();
  syncBnav();
+ if(window.applyLang)applyLang();
 }
 function init(){
  let t=today();
@@ -1435,8 +1443,11 @@ function renderHome(){
   ?`<div class="sfa-shift on"><div class="sfa-shift-tx"><b>${a.skip?'🟡 Skip Exception · '+esc(a.reason||'Allowed'):'🟢 On Duty · Started '+tm(a.in.t)}</b><small>${a.out?'Closed at '+tm(a.out.t)+' ('+workHours(a)+')':'Day active · '+s.visited+'/'+visitTarget()+' visits'}</small></div><button type="button" class="secondary" data-sfa="eod">📋 EOD</button></div>`
   :`<div class="sfa-shift"><div class="sfa-shift-tx"><b>🕘 Day not started</b><small>Press Day In to log GPS &amp; selfie attendance</small></div><div style="display:flex;gap:6px">${profile.skipDayAllowed!==false?'<button type="button" class="secondary sfa-sm-btn" data-sfa="skip">Skip</button>':''}<button type="button" class="primary" data-sfa="start">▶ Day In</button></div></div>`;
  let tiles=[['new','New Order'],['catalog','Product List'],['orders','Orders'],['stock','Stock'],['att','Attendance'],['tada','TA / DA'],['dues','Dues'],['report','Reports'],['products','Products &amp; Prices'],['prof','Profile'],['bin','Bin']].filter(x=>!(x[0]==='dues'&&orderOnly()));
+ let expSoon=window.stkExpirySummary?stkExpirySummary('all'):[];
+ let expAlertHtml=expSoon.length?`<div class="sfa-alert-box ${expSoon.some(x=>x.days<=0)?'':'warn'}" onclick="stkState.f='exp';showPage('stock')"><b>⏰ Stock Expiry Alert (${expSoon.length} batch${expSoon.length===1?'':'es'})</b>${esc(expSoon[0].name)} ${expSoon[0].days<=0?'EXPIRED':'expires in '+expSoon[0].days+'d'} · Tap to view Stock →</div>`:'';
  el.innerHTML=`<div class="hero"><img src="logo.jpg" alt=""><div><h2>${g}${first?', '+esc(first):''}</h2><p>${fmtDate(t)}${rn?' · '+esc(rn):''}</p></div></div>
 ${shiftHtml}
+${expAlertHtml}
 <div class="hstats"><div class="hs"><small>Today's orders</small><b>${s.orders}</b></div><div class="hs"><small>Today's sales</small><b>${money(s.sales)}</b></div></div>
 <div class="sfa-kpis"><div class="sfa-kpi"><small>Strike Rate</small><b>${s.strike}%</b><em>${s.shops}/${s.sched} ordered</em></div><div class="sfa-kpi"><small>Visits / Tgt</small><b>${s.visited}/${visitTarget()}</b><em>Outlets</em></div><div class="sfa-kpi"><small>Drop / LPC</small><b>${money(s.drop)}</b><em>LPC ${s.lpc.toFixed(1)}</em></div></div>
 ${tgtHtml}
@@ -1474,11 +1485,12 @@ function showChallanModal(d,r){
   <div class="grid" style="margin-top:8px"><div><label>Date</label><input type="date" id="chDate" value="${esc(d)}"></div><div><label>Road</label><select id="chRoad">${roadOpts(true,'All Roads',true)}</select></div></div>
   <div class="sfa-kpis"><div class="sfa-kpi"><small>Orders</small><b>${list.length}</b><em>${outlets} outlets</em></div><div class="sfa-kpi"><small>Dispatch Pcs</small><b>${totSalePcs+totFreePcs}</b><em>Free: ${totFreePcs} · Ret: ${totRetPcs}</em></div><div class="sfa-kpi"><small>Net Value</small><b>${money(netVal)}</b><em>❄️${money(frozenVal)}</em></div></div>
   ${tbl}
-  <div class="actions"><button class="primary" id="chWa" style="flex:1">WhatsApp</button><button class="secondary" id="chCopy" style="flex:1">Copy</button><button class="secondary" data-x>Close</button></div>`);
+  <div class="actions"><button class="primary" id="chWa" style="flex:1">WhatsApp</button><button class="secondary" id="chPrint" style="flex:1">🖨️ Print / PDF</button><button class="secondary" id="chCopy">Copy</button><button class="secondary" data-x>Close</button></div>`);
   $('chRoad').value=r;
   $('chDate').onchange=e=>{d=e.target.value||today();renderBody();};
   $('chRoad').onchange=e=>{r=e.target.value;renderBody();};
   $('chWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(chTxt),'_blank');
+  $('chPrint').onclick=()=>{if(window.printChallanPdf)printChallanPdf(d,r);};
   $('chCopy').onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(chTxt).then(()=>toast('Challan copied!'),()=>toast('Copy failed'));else toast('Copy unavailable');};
  };
  renderBody();
@@ -1518,7 +1530,7 @@ function rowSync(row,i){let q=catInCart(i),pr=catPrice(i).tr;row.querySelector('
 function showModal(html){
  let m=$('mdl');
  if(!m){m=document.createElement('div');m.id='mdl';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-x]'))m.classList.remove('show')})}
- m.innerHTML='<div class="mbox">'+html+'</div>';requestAnimationFrame(()=>m.classList.add('show'));
+ m.innerHTML='<div class="mbox">'+html+'</div>';if(window.applyLang)applyLang();requestAnimationFrame(()=>m.classList.add('show'));
 }
 function showOffers(){
  let on=offers.filter(o=>o.on!==false);
@@ -1679,29 +1691,35 @@ function renderStock(){
   return{k,v:v===undefined?null:v,vv:S.van[k]||0,wv:S.wh[k]||0};
  }).filter(r=>r.v!==null);
  let low=rows.filter(r=>r.v>0&&r.v<=stock.cfg.low).length,out=rows.filter(r=>r.v<=0).length,rep=rows.filter(r=>r.vv<=stock.cfg.low&&r.wv>0).length;
+ let expList=window.stkExpirySummary?stkExpirySummary(loc):[],expKeys=new Set(expList.map(x=>x.k));
  let val=rows.reduce((a,r)=>a+Math.max(0,r.v)*num((prodOf(r.k)||{}).trade),0),pcs=rows.reduce((a,r)=>a+Math.max(0,r.v),0);
  $('stkSum').innerHTML=`<div class="st"><small>Items</small><b>${rows.length}</b></div><div class="st"><small>Total pcs</small><b>${pcs.toLocaleString('en-US')}</b></div><div class="st"><small>Stock value</small><b>${money(val)}</b></div>`;
- $('stkChips').innerHTML=[['all','All ('+rows.length+')'],['low','Low ('+low+')'],['out','Out ('+out+')'],['rep','Replenish ('+rep+')']].map(([k,l])=>`<button data-f="${k}" class="${stkState.f===k?'on':''}">${l}</button>`).join('');
+ $('stkChips').innerHTML=[['all','All ('+rows.length+')'],['low','Low ('+low+')'],['out','Out ('+out+')'],['rep','Replenish ('+rep+')'],['exp','⏰ Expiring ('+expList.length+')']].map(([k,l])=>`<button data-f="${k}" class="${stkState.f===k?'on':''}">${l}</button>`).join('');
  let words=lc(stkState.q).split(/\s+/).filter(Boolean);
  let list=rows.filter(r=>{
   if(stkState.f==='low'&&!(r.v>0&&r.v<=stock.cfg.low))return false;
   if(stkState.f==='out'&&!(r.v<=0))return false;
   if(stkState.f==='rep'&&!(r.vv<=stock.cfg.low&&r.wv>0))return false;
+  if(stkState.f==='exp'&&!expKeys.has(r.k))return false;
   let nm=lc(stkName(r.k));return words.every(w=>nm.includes(w));
  });
  const rank=v=>v<=0?0:(v<=stock.cfg.low?1:2);
  list.sort((a,b)=>rank(a.v)-rank(b.v)||stkName(a.k).localeCompare(stkName(b.k)));
  let h='';
+ if(expList.length&&S.keys.size){
+  h+=`<div class="sfa-alert-box ${expList.some(x=>x.days<=0)?'':'warn'}"><b>⏰ Expiry Alert: ${expList.length} batch(es)</b>`+expList.slice(0,3).map(x=>`${esc(x.name)}${x.batch?' ('+esc(x.batch)+')':''}: ${x.days<=0?'EXPIRED':'in '+x.days+'d'} (${fmtDate(x.exp)})`).join('<br>')+`</div>`;
+ }
  if(!S.keys.size){
   h=`<div class="card stk-empty"><div class="big">📦</div><b>No stock entered yet</b><p>Start with <b>Opening / Count</b> to enter what you have now, or <b>Stock In</b> when goods arrive in the warehouse. After that every order reduces stock automatically.</p><div class="actions" style="justify-content:center"><button class="primary" data-act="count">Opening / Count</button><button class="secondary" data-act="in">Stock In</button></div></div>`;
  }else if(!list.length){
-  h='<div class="empty">No items match</div>';
+  h+='<div class="empty">No items match</div>';
  }else{
-  h=list.slice(0,400).map(r=>{
+  h+=list.slice(0,400).map(r=>{
    let nm=stkName(r.k),st=stkStatus(r.v),c=ctnText(nm,r.v),sub=[];
    if(c)sub.push(c);
    if(loc==='all')sub.push('Van '+r.vv+' · WH '+r.wv);
-   return `<button class="srow ${st}" data-k="${esc(r.k)}"><div class="sn"><b>${esc(nm)}</b><small>${esc(CATS[(prodOf(r.k)||{}).cat]||'')}${prodOf(r.k)?' · '+money(prodOf(r.k).trade)+' / pc':''}</small></div><div class="sq"><b>${r.v}</b><small>${esc(sub.join(' · '))||'pcs'}</small></div></button>`;
+   let ex=expList.find(x=>x.k===r.k);
+   return `<button class="srow ${st}" data-k="${esc(r.k)}"><div class="sn"><b>${esc(nm)}</b><small>${esc(CATS[(prodOf(r.k)||{}).cat]||'')}${prodOf(r.k)?' · '+money(prodOf(r.k).trade)+' / pc':''}${ex?` · <span style="color:${ex.days<=0?'#b42318':'#9a5b00'};font-weight:700">${ex.days<=0?'EXP!':'Exp '+ex.days+'d'}</span>`:''}</small></div><div class="sq"><b>${r.v}</b><small>${esc(sub.join(' · '))||'pcs'}</small></div></button>`;
   }).join('');
  }
  $('stkList').innerHTML=h;
@@ -1723,7 +1741,7 @@ function stkAct(a){
 }
 /* ---- bottom sheet ---- */
 function stkOpen(html){
- $('stkBody').innerHTML=html;let s=$('stkSheet');s.classList.add('show');document.body.style.overflow='hidden';
+ $('stkBody').innerHTML=html;if(window.applyLang)applyLang();let s=$('stkSheet');s.classList.add('show');document.body.style.overflow='hidden';
  requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('in')));
  let x=$('ssX');if(x)x.onclick=stkClose;
 }
@@ -1744,12 +1762,14 @@ const STK_MODES={
 function stkForm(mode,pre){
  const M=STK_MODES[mode];
  stkF={mode,loc:(mode==='in')?'wh':'van',lines:[],sel:null,unit:'pc',sign:-1,reason:'Damage'};
+ let hasBatch=(mode==='in'||mode==='load'||mode==='count');
  stkOpen(ssHead(M.t,M.sub)+
  ((mode==='count'||mode==='adj')?`<label>Location</label><div class="ss-seg" id="fLoc"><button data-v="van" class="on">🚚 Van</button><button data-v="wh">🏭 Warehouse</button></div>`:'')+
  (mode==='adj'?`<div class="ss-seg" id="fSign" style="margin-top:10px"><button data-v="-1" class="on">− Remove</button><button data-v="1">＋ Add</button></div><label>Reason</label><select id="fReason"><option>Damage</option><option>Expired</option><option>Lost / Missing</option><option>Sample / Free</option><option>Correction</option></select>`:'')+
  `<label>Product</label><div class="ss-find"><input id="fP" autocomplete="off" placeholder="Type product name…"><div id="fSug" class="ss-sug"></div></div><div id="fInfo" class="ss-info"></div>
- <div class="ss-qrow"><input id="fQ" type="number" inputmode="numeric" min="0" placeholder="Quantity"><div class="ss-seg" id="fUnit" style="display:none"></div><button class="primary" id="fAdd">Add</button></div>
- <div id="fLines"></div><label>Note (optional)</label><input id="fNote" placeholder="Challan no. / remark"><button class="primary ss-save" id="fSave">${M.cta}</button>`);
+ <div class="ss-qrow"><input id="fQ" type="number" inputmode="numeric" min="0" placeholder="Quantity"><div class="ss-seg" id="fUnit" style="display:none"></div><button class="primary" id="fAdd">Add</button></div>`+
+ (hasBatch?`<div class="grid" style="margin-top:6px"><div><label>Batch No (optional)</label><input id="fBatch" placeholder="e.g. B-12"></div><div><label>Expiry Date (optional)</label><input id="fExp" type="date"></div></div>`:'')+
+ `<div id="fLines"></div><label>Note (optional)</label><input id="fNote" placeholder="Challan no. / remark"><button class="primary ss-save" id="fSave">${M.cta}</button>`);
  const segBind=(id,fn)=>{let el=$(id);if(el)el.querySelectorAll('button').forEach(b=>b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v)})};
  segBind('fLoc',v=>{stkF.loc=v;fInfo()});segBind('fSign',v=>{stkF.sign=Number(v)});
  if($('fReason'))$('fReason').onchange=e=>{stkF.reason=e.target.value};
@@ -1786,19 +1806,20 @@ function fAddLine(){
  let n=stkF.sel;if(!n){toast('Select a product from the list');return}
  let q=Number($('fQ').value);
  if(!(q>=0)||(q===0&&stkF.mode!=='count')||!isFinite(q)){toast('Enter a quantity');return}
- let pcs=Math.round(stkF.unit==='ctn'?q*ppcOf(n):q),ex=stkF.lines.find(l=>lc(l.name)===lc(n));
- if(ex){ex.pcs=stkF.mode==='count'?pcs:ex.pcs+pcs}else stkF.lines.push({name:n,pcs});
- stkF.sel=null;$('fP').value='';$('fQ').value='';$('fInfo').innerHTML='';fUnit();fLines();$('fP').focus();
+ let batch=$('fBatch')?$('fBatch').value.trim():'',exp=$('fExp')?$('fExp').value:'';
+ let pcs=Math.round(stkF.unit==='ctn'?q*ppcOf(n):q),ex=stkF.lines.find(l=>lc(l.name)===lc(n)&&(l.batch||'')===batch&&(l.exp||'')===exp);
+ if(ex){ex.pcs=stkF.mode==='count'?pcs:ex.pcs+pcs}else stkF.lines.push({name:n,pcs,batch,exp});
+ stkF.sel=null;$('fP').value='';$('fQ').value='';if($('fBatch'))$('fBatch').value='';if($('fExp'))$('fExp').value='';$('fInfo').innerHTML='';fUnit();fLines();$('fP').focus();
 }
 function fLines(){
  let el=$('fLines');if(!el)return;
- el.innerHTML=stkF.lines.length?stkF.lines.map((l,i)=>{let c=ctnText(l.name,l.pcs);return `<div class="item ss-line"><div><b>${esc(l.name)}</b><small>${stkF.mode==='count'?'Set to ':(stkF.mode==='adj'?(stkF.sign<0?'− ':'+ '):'')}${pcsText(l.pcs)}${c?' ('+c+')':''}</small></div><button class="danger" onclick="stkRmLine(${i})">✕</button></div>`}).join(''):'<div class="empty" style="padding:12px">No items added yet</div>';
+ el.innerHTML=stkF.lines.length?stkF.lines.map((l,i)=>{let c=ctnText(l.name,l.pcs),bx=(l.batch?' · Batch '+esc(l.batch):'')+(l.exp?' · Exp '+fmtDate(l.exp):'');return `<div class="item ss-line"><div><b>${esc(l.name)}</b><small>${stkF.mode==='count'?'Set to ':(stkF.mode==='adj'?(stkF.sign<0?'− ':'+ '):'')}${pcsText(l.pcs)}${c?' ('+c+')':''}${bx}</small></div><button class="danger" onclick="stkRmLine(${i})">✕</button></div>`}).join(''):'<div class="empty" style="padding:12px">No items added yet</div>';
 }
 window.stkRmLine=i=>{stkF.lines.splice(i,1);fLines()};
 function stkSaveForm(){
  if(!stkF.lines.length){toast('Add at least one item');return}
  let note=($('fNote').value||'').trim(),date=today(),m=stkF.mode,warn=[];
- const add=(loc,l,q,kind,extra)=>{let ts=stkTs();stock.ledger.push(Object.assign({id:ts,ts,date,loc,k:lc(l.name),n:l.name,q,kind,note},extra||{}))};
+ const add=(loc,l,q,kind,extra)=>{let ts=stkTs();stock.ledger.push(Object.assign({id:ts,ts,date,loc,k:lc(l.name),n:l.name,q,kind,note,batch:l.batch||'',exp:l.exp||''},extra||{}))};
  stkF.lines.forEach(l=>{
   if(m==='in')add('wh',l,l.pcs,'in');
   else if(m==='load'||m==='unload'){
@@ -1816,10 +1837,12 @@ function stkSaveForm(){
 function stkProduct(k){
  let nm=stkName(k),v=stkQ('van',k),w=stkQ('wh',k),p=prodOf(k);
  let hist=stock.ledger.filter(e=>e.k===k).sort((a,b)=>b.ts-a.ts).slice(0,5);
+ let batches=window.stkActiveBatches?stkActiveBatches('all',k):[];
+ let batchHtml=batches.length?`<label>Active Batches &amp; Expiry</label>`+batches.map(b=>`<div class="sfa-ta-row"><div><b>${esc(b.batch||'Batch')} · ${esc(LOCN[b.loc]||b.loc)}</b><div class="sfa-meta">${b.exp?('Exp '+fmtDate(b.exp)+(b.days<=0?' (EXPIRED)':(b.days<=30?' ('+b.days+'d left)':''))):'No expiry set'}</div></div><b>${b.qty} pcs</b></div>`).join(''):'';
  stkOpen(ssHead(esc(nm),(p?money(p.trade)+' / pc':'')+(ppcOf(nm)>1?' · '+ppcOf(nm)+' pcs / carton':''))+
  `<div class="sh-stats"><div class="st"><small>🚚 Van</small><b>${v}</b><small>${esc(ctnText(nm,v))}</small></div><div class="st"><small>🏭 Warehouse</small><b>${w}</b><small>${esc(ctnText(nm,w))}</small></div><div class="st"><small>Value</small><b>${money(Math.max(0,v+w)*num(p&&p.trade))}</b></div></div>
  <div class="ss-acts"><button class="secondary" data-pa="in">＋ Stock In</button><button class="secondary" data-pa="load">🚚 Load Van</button><button class="secondary" data-pa="count">✎ Count</button><button class="secondary" data-pa="adj">± Adjust</button></div>
- <label>Recent movements</label>${hist.length?hist.map(e=>stkEntryRow(e,false)).join(''):'<div class="empty" style="padding:12px">No movements</div>'}`);
+ ${batchHtml}<label>Recent movements</label>${hist.length?hist.map(e=>stkEntryRow(e,false)).join(''):'<div class="empty" style="padding:12px">No movements</div>'}`);
  $('stkBody').querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>stkForm(b.dataset.pa,nm));
 }
 /* ---- history ---- */
@@ -1832,7 +1855,8 @@ function stkKind(e){
 }
 function stkEntryRow(e,del){
  let d=new Date(e.ts),tm=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
- return `<div class="hrow"><div class="hl"><b>${esc(e.n)}</b><small>${fmtDate(e.date)} ${tm} · ${esc(LOCN[e.loc])} · ${esc(stkKind(e))}${e.note?' · '+esc(e.note):''}</small></div><div class="hq ${e.kind==='count'?'':(e.q<0?'neg':'pos')}">${e.kind==='count'?'=':(e.q>0?'+':'')}${e.q}</div>${del?`<button class="danger" onclick="stkDel(${e.id})">🗑</button>`:''}</div>`;
+ let bx=(e.batch?' · Batch '+e.batch:'')+(e.exp?' · Exp '+fmtDate(e.exp):'');
+ return `<div class="hrow"><div class="hl"><b>${esc(e.n)}</b><small>${fmtDate(e.date)} ${tm} · ${esc(LOCN[e.loc])} · ${esc(stkKind(e))}${esc(bx)}${e.note?' · '+esc(e.note):''}</small></div><div class="hq ${e.kind==='count'?'':(e.q<0?'neg':'pos')}">${e.kind==='count'?'=':(e.q>0?'+':'')}${e.q}</div>${del?`<button class="danger" onclick="stkDel(${e.id})">🗑</button>`:''}</div>`;
 }
 function stkHistory(){
  let l=stock.ledger.slice().sort((a,b)=>b.ts-a.ts).slice(0,150);
