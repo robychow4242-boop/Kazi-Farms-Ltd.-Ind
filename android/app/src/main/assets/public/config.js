@@ -5,5 +5,5 @@
                     Leave empty [] to allow any Google account. */
 window.KFK_CONFIG={
   googleClientId:"7198363872-7jdor24s7omj77fm4grbfl49b5qe5vie.apps.googleusercontent.com",
-  allowedEmails:["rupan.howladar@gmail.com"]
+  allowedEmails:[]
 };
